@@ -42,8 +42,8 @@ button:focus-visible{outline:3px solid #7df;outline-offset:2px}
   <p>با دست خودت شوت بزن.</p>
   <ol>
     <li>گوشی رو عمودی تکیه بده و جای پرنور وایسا. سر، شونه‌ها و دست‌هات دیده بشن.</li>
-    <li><b>دریبل:</b> آروم بزن روی توپ. <b>محکم</b> بزنی، پرت میشه اونور.</li>
-    <li><b>شوت:</b> با یه دست یا دو دست، ببر بالای سرت.</li>
+    <li><b>دریبل:</b> آروم بزن روی توپ، با یه دست یا دست به دست. <b>محکم</b> از بالا بکوبی، پرت میشه اونور.</li>
+    <li><b>شوت:</b> با یه دست (آرنج و دست بالا، حلقه‌ی سبز) یا دو دست، ببر بالای سرت.</li>
     <li><b>پرتاب و کوبیدن:</b> دستت رو سریع به هر طرف ببر.</li>
     <li><b>ول کردن:</b> دو دست رو از هم باز کن.</li>
   </ol>
@@ -380,7 +380,9 @@ function drawHand(h,side,x,y,u){
    A real body in front of the camera (metres: x right, y up from eye level, z away).
    Hands can hold it, let go of it, slap it or throw it any way. */
 const Z0=1.2, KX=.35;                       // hand depth; metres per shoulder width of arm motion
-const B={state:'none',x:0,y:0,z:Z0,vx:0,vy:0,vz:0,rot:0,spin:0,by:'',t:0,cool:0,dribble:false,bounces:0,grip:0,count:0,from:null};
+const ELBOW_UP=-20;                         // degrees; higher number = arm must be raised more to shoot
+const SLAM_FROM=0, SLAM_DROP=.9, SLAM_SPEED=4.5;  // shoulder widths: start height, travel, speed
+const B={state:'none',x:0,y:0,z:Z0,vx:0,vy:0,vz:0,rot:0,spin:0,by:'',t:0,cool:0,dribble:false,bounces:0,grip:0,count:0,from:null,last:'r'};
 const sx=(x,z)=>W/2+x/z*F, sy=(y,z)=>H*.48-y/z*F;
 const toNear=(X,Y,z=Z0)=>({x:(X-W/2)/F*z, y:(H*.48-Y)/F*z, z});
 function floorAt(z){ // meets the bottom of the screen nearby and the court farther away
@@ -393,20 +395,36 @@ function nearToWorld(x,y,z){
   return P(camPos.x+x*c-f*s, camPos.y+dy, camPos.z-x*s-f*c);
 }
 const liveArms=()=>['l','r'].filter(s=>hands[s]);
+/* arm raised for a one-hand shot: hand well above the head AND elbow lifted.
+   A hand near the face with the elbow hanging down is not "up". */
+function isUp(s){
+  const a=arms[s];
+  if(a.elbow==null) return a.up>G.head+.6;
+  return a.up>G.head+.35 && a.elbow>ELBOW_UP;
+}
+/* hard hit: only a long, fast swing from high to low */
+function slam(s){
+  const a=arms[s];
+  return a.hist.some(h=>{
+    const sec=(a.t-h.t)/1000, drop=h.up-a.up;
+    return sec>=.06 && sec<=.26 && h.up>SLAM_FROM && drop>SLAM_DROP && drop/sec>SLAM_SPEED && drop>Math.abs(a.off-h.off);
+  });
+}
 /* where a held ball belongs */
 function holdPoint(by){
   const u=Math.min(W,H), R=BR*F/Z0;
   if(by==='lr') return toNear((hands.l.x+hands.r.x)/2, (hands.l.y+hands.r.y)/2-R*.3);
-  const h=hands[by], high=Math.max(0,Math.min(1,((arms[by].up||0)-G.head-.2)*2));
+  const h=hands[by], high=isUp(by)?1:Math.max(0,Math.min(1,((arms[by].up||0)-G.head-.2)*2));
   return toNear(h.x, h.y+R*(.85-1.75*high));  // under the palm to dribble, above it overhead
 }
 function hold(by){
   B.state='held'; B.by=by; B.dribble=false; B.t=0;
+  for(const s of ['l','r']) arms[s].hist=[];   // a shot needs a fresh upward push
   B.grip = by==='lr' ? Math.hypot(arms.l.off-arms.r.off, arms.l.up-arms.r.up) : 0;
 }
 function letGo(vx,vy,vz,dribble=false){
-  Object.assign(B,{state:'free',vx,vy,vz,dribble,t:0,cool:.22,bounces:0,spin:dribble?3:vx*5+4});
-  for(const s of ['l','r']) arms[s].hist=[];
+  Object.assign(B,{state:'free',vx,vy,vz,dribble,t:0,cool:dribble?.08:.22,bounces:0,spin:dribble?3:vx*5+4});
+  if(!dribble) for(const s of ['l','r']) arms[s].hist=[];
 }
 function comeBack(){
   const live=liveArms(); if(!live.length) return;
@@ -422,6 +440,13 @@ function stepNear(dt){
     if(!live.length) return;
     Object.assign(B,toNear(W/2,H+60)); comeBack();
   }
+  // a raised arm calls the ball straight into that hand
+  if(B.state!=='held' && B.cool<=0){
+    const s=live.filter(isUp).sort((a,b)=>arms[b].up-arms[a].up)[0];
+    if(s && !(B.state==='return' && B.by===s)){
+      B.state='return'; B.by=s; B.t=0; B.dribble=false; B.from={x:B.x,y:B.y,z:B.z};
+    }
+  }
   if(B.state==='held'){
     const need=B.by==='lr'?['l','r']:[B.by];
     if(!need.every(s=>hands[s])){letGo(0,0,0); return}
@@ -431,7 +456,7 @@ function stepNear(dt){
   }
   if(B.state==='return'){
     if(B.by==='lr'?!(hands.l&&hands.r):!hands[B.by]){comeBack(); if(!live.length) B.state='none'; return}
-    const p=holdPoint(B.by), k=Math.min(1,B.t/.4), e=k*k*(3-2*k);
+    const p=holdPoint(B.by), k=Math.min(1,B.t/(isUp(B.by==='lr'?'r':B.by)?.18:.4)), e=k*k*(3-2*k);
     B.x=B.from.x+(p.x-B.from.x)*e; B.y=B.from.y+(p.y-B.from.y)*e+Math.sin(k*Math.PI)*.12; B.z=B.from.z+(p.z-B.from.z)*e;
     B.rot+=dt*6; if(k>=1) hold(B.by);
     return;
@@ -447,24 +472,38 @@ function stepNear(dt){
       B.vy=hit*.78; B.vx*=.86; B.vz*=.86; B.spin=B.vx*6+B.vz*3;
       if(B.dribble){ // a gentle tap comes back up to the hand
         B.count++; $('left').textContent=fa(SHOTS-S.shots)+' شوت · دریبل '+fa(B.count);
-        const h=hands[B.by]||hands.r||hands.l;
+        const o=B.last==='l'?'r':'l';
+        B.by = hands[o] && arms[o].up>-1 ? o : (hands[B.last]?B.last:o);   // other hand ready: cross over
+        const h=hands[B.by];
         if(h){const p=toNear(h.x,h.y+BR*F/Z0*.6); B.vy=Math.sqrt(2*GRAV*Math.max(.08,p.y-fl+.05)); const tt=B.vy/GRAV; B.vx=(p.x-B.x)/tt; B.vz=(Z0-B.z)/tt}
       }
     } else {B.vy=0; B.vx*=1-2*dt; B.vz*=1-2*dt}
   }
+  // a soft tap that turns out to be a full swing becomes a hard hit
+  if(B.dribble && B.bounces===0 && B.t<.25 && hands[B.last] && slam(B.last)){strike(B.last,arms[B.last].vx,arms[B.last].vy); return}
   // hands touching the loose ball
   if(B.cool<=0 && B.z<1.7){
     const R=BR*F/Z0, X=sx(B.x,B.z), Y=sy(B.y,B.z);
-    const touching=live.filter(s=>Math.hypot(hands[s].x-X,hands[s].y-Y)<R*(B.dribble?2.3:1.9));
-    for(const s of touching){
-      const a=arms[s], sp=Math.hypot(a.vx,a.vy);
-      if(a.vy<-1.3){strike(s,a.vx,a.vy); return}             // slapped down again
-      if(sp>3){letGo(a.vx*KX*1.3, a.vy*KX*1.3, Math.min(3,sp*.2)); return}   // swatted away
-    }
-    if(touching.length && Math.hypot(B.vx,B.vy,B.vz)<5){
-      const other=touching[0]==='l'?'r':'l';
-      const both=hands[other] && Math.hypot(arms.l.off-arms.r.off,arms.l.up-arms.r.up)<1.5 && (touching.length===2 || Math.hypot(hands[other].x-X,hands[other].y-Y)<R*2.6);
-      hold(both?'lr':touching[0]); tone(200,.06); return;
+    if(B.dribble){
+      // either hand may take the next dribble, once the ball is on its way back up
+      if(B.bounces>0) for(const s of live){
+        const a=arms[s], dy=hands[s].y-Y;
+        if(Math.abs(hands[s].x-X)>R*2.4 || dy<-R*3 || dy>R*2) continue;
+        if(a.vy<-1){strike(s,a.vx,a.vy); return}
+        if(B.vy<-.8 && Math.abs(dy)<R*1.8){B.last=s; hold(s); tone(200,.06); return}   // not pushed: caught
+      }
+    } else {
+      const touching=live.filter(s=>Math.hypot(hands[s].x-X,hands[s].y-Y)<R*1.9);
+      for(const s of touching){
+        const a=arms[s];
+        if(a.vy<-1.3){strike(s,a.vx,a.vy); return}
+        if(Math.abs(a.vx)>4.5 && Math.abs(a.vx)>Math.abs(a.vy)*1.5){letGo(a.vx*KX*1.3, a.vy*KX, 1.5); return}   // swatted away
+      }
+      if(touching.length && Math.hypot(B.vx,B.vy,B.vz)<5){
+        const other=touching[0]==='l'?'r':'l';
+        const both=hands[other] && Math.hypot(arms.l.off-arms.r.off,arms.l.up-arms.r.up)<1.5 && (touching.length===2 || Math.hypot(hands[other].x-X,hands[other].y-Y)<R*2.6);
+        hold(both?'lr':touching[0]); tone(200,.06); return;
+      }
     }
   }
   // out of reach, gone or stopped: it returns
@@ -473,8 +512,8 @@ function stepNear(dt){
 }
 /* a hand (or two) driving the ball downwards: soft taps dribble, hard hits send it off */
 function strike(by,vx,vy){
-  const speed=Math.hypot(vx,vy), hard=-vy>4.5;
-  B.by = by==='lr' ? 'r' : by;
+  const speed=Math.hypot(vx,vy), hard = by==='lr' ? slam('l')&&slam('r') : slam(by);
+  B.by = B.last = by==='lr' ? (hands.r?'r':'l') : by;
   if(hard){
     letGo(vx*KX*1.2+(Math.random()-.5)*.6, vy*KX*1.3, Math.min(4.2,.8+speed*.25));
     tone(140,.08,'square',.06); toast('محکم!','#ffd23f');
@@ -486,6 +525,7 @@ function drawNear(){
   g.fillStyle=`rgba(0,0,0,${.45/(1+h*2.5)})`; g.beginPath(); g.ellipse(X,sy(fl,B.z),R*(1.15-Math.min(.5,h*.5)),R*.25,0,0,7); g.fill();
   const squash=B.state==='free' && h<.03 && Math.abs(B.vy)>1 ? .14 : 0;
   g.save(); g.translate(X,Y+R*squash); g.scale(1+squash*.6,1-squash); ball2d(0,0,R,B.rot); g.restore();
+  if(B.state==='held' && B.by!=='lr' && isUp(B.by)){g.strokeStyle='#8dff7a'; g.lineWidth=4; g.beginPath(); g.arc(X,Y,R*1.15,0,7); g.stroke()}
 }
 function drawHands(){
   const u=Math.min(W,H), {l,r}=hands;
@@ -572,6 +612,14 @@ function onFrame(lm,list,t){
   const det=list.map(h=>({h,w:mir(h[0])}));
   if(!wrist.l && !wrist.r) for(const d of det){const s=d.w.x<body.cx?'l':'r'; wrist[s]=d.w}
 
+  // upper arm angle: -90 hanging down, 0 level, +90 straight up
+  for(const [s,sh,el,side] of [['l',11,13,-1],['r',12,14,1]]){
+    const e=lm?mir(lm[el]):null;
+    if(!e || e.v<.3){arms[s].elbow=null; continue}
+    const j=mir(lm[sh]), x=j.v>.4?j.x:body.cx+side*body.sw/2, y=j.v>.4?j.y:body.sy;
+    arms[s].elbow=smooth(s+'el',Math.atan2(y-e.y,Math.abs(e.x-x))*180/Math.PI,t,2,.02);
+  }
+
   // finger shapes go to the nearest wrist
   if(det.length) for(const s of ['l','r']){
     const w=wrist[s]; if(!w) continue;
@@ -579,6 +627,7 @@ function onFrame(lm,list,t){
     for(const d of det){const dist=Math.hypot(d.w.x-w.x,d.w.y-w.y); if(dist<bd){bd=dist; best=d}}
     if(!best) continue;
     const h=best.h, palm=Math.hypot((h[9].x-h[0].x)*vw,(h[9].y-h[0].y)*vh)||1;
+    if(h.some(p=>Math.hypot((p.x-h[0].x)*vw,(p.y-h[0].y)*vh)>palm*3)) continue;
     fingers[s]={t, pts:h.map((p,j)=>({x:smooth(s+'fx'+j,-(p.x-h[0].x)*vw/palm,t,1,1.5), y:smooth(s+'fy'+j,(p.y-h[0].y)*vh/palm,t,1,1.5)}))};
   }
 
@@ -639,8 +688,9 @@ function decide(t,live){
     if(Math.hypot(hands[o].x-X,hands[o].y-Y)<BR*F/Z0*1.8 && Math.hypot(arms.l.off-arms.r.off,arms.l.up-arms.r.up)<1.3){hold('lr'); return}
   }
   // shot: hands travel up and finish high, with one hand or two
-  const high=need.every(s=>arms[s].up>head+(need.length===2?.1:.45));
-  if(high && rise>.8){
+  const one=need.length===1;
+  const high=one ? isUp(need[0]) : need.every(s=>arms[s].up>head+.1);
+  if(high && rise>(one?.5:.8) && B.t>.12){
     const v=rise/Math.max(.12,took), ratio=1+(v/G.ideal-1)*.3;
     G.ideal=Math.max(1.8,Math.min(7,G.ideal*.7+v*.3));
     const aim=Math.max(-1,Math.min(1,side/Math.max(rise,.5)*1.3));
@@ -650,7 +700,7 @@ function decide(t,live){
   if(Math.abs(side)>.9 && Math.abs(vx)>3 && Math.abs(vx)>Math.abs(vy)){
     letGo(vx*KX*1.4, Math.max(.6,vy*KX), 1.6); tone(330,.1,'triangle'); return;
   }
-  status(B.by==='lr'?'دو دستی: پرت کن، بکوب یا دست‌ها رو باز کن':'یه دستی: دریبل کن یا شوت بزن');
+  status(B.by==='lr'?'دو دستی: پرت کن، بکوب یا دست‌ها رو باز کن':isUp(B.by)?'آماده‌ی شوت: هل بده بالا':'یه دستی: دریبل کن، یا آرنج رو بیار بالا برای شوت');
 }
 function shootFrom(ratio,aim){
   S.from=nearToWorld(B.x,B.y,B.z);
