@@ -2,901 +2,175 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>بسکتبال دستی</title>
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@500;800&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>پینگ پنگ دستی</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;background:#1a1330;color:#fff;font-family:Vazirmatn,Tahoma,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-#game{position:fixed;inset:0;width:100%;height:100%}
+html,body{margin:0;height:100%;overflow:hidden;background:#17324a;color:#fff;font-family:Tahoma,system-ui,sans-serif}
+canvas#g{display:block;width:100%;height:100%;touch-action:none}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0d2236dd;text-align:center;padding:20px}
+button,select{font:inherit;font-size:18px;border:0;border-radius:10px;padding:12px 24px;min-width:230px}
+button{background:#ffd60a;color:#102030}
+video{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:110px;border-radius:8px;transform:scaleX(-1);display:none}
 [hidden]{display:none!important}
-.hud{position:fixed;top:calc(12px + env(safe-area-inset-top));background:#0f0b1fcc;border-radius:12px;padding:8px 14px;text-align:center}
-#scoreBox{right:12px}#score{font-size:30px;font-weight:800;line-height:1.1}
-#streakBox{right:12px;margin-top:104px;color:#ffc53d;font-weight:800}
-.hud small{display:block;font-size:11px;opacity:.7}
-#cam{position:fixed;left:10px;top:calc(10px + env(safe-area-inset-top));width:min(34vw,200px);aspect-ratio:3/4;border-radius:14px;overflow:hidden;border:2px solid #ffffff55;background:#000}
-#cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-#status{position:fixed;right:12px;top:calc(140px + env(safe-area-inset-top));max-width:44vw;background:#0f0b1fdd;border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.7;text-align:center}
-#toast{position:fixed;top:22%;left:0;right:0;text-align:center;font-size:44px;font-weight:800;text-shadow:0 3px 14px #000a;pointer-events:none}
-.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#140e28d9;padding:20px;overflow:auto}
-.panel{max-width:400px;width:100%;text-align:center;line-height:1.9;margin:auto}
-h1{font-size:34px;font-weight:800;color:#ff9a3c;margin-bottom:8px}
-ol{text-align:right;margin:14px 20px 4px;font-size:15px}
-button{display:block;width:100%;margin-top:12px;padding:14px;border:0;border-radius:14px;font:800 17px Vazirmatn,Tahoma,sans-serif;background:#ff7a1a;color:#1a0d00;cursor:pointer}
-button.alt{background:transparent;color:#fff;border:2px solid #ffffff55}
-button:disabled{opacity:.5}
-button:focus-visible{outline:3px solid #7df;outline-offset:2px}
-#err{color:#ffb4a8;font-size:14px;margin-top:10px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
-<canvas id="game"></canvas>
-<div class="hud" id="scoreBox"><small>امتیاز</small><div id="score">۰</div><small id="left"></small></div>
-<div class="hud" id="streakBox" hidden></div>
-<div id="toast"></div>
-<div id="cam" hidden><video id="video" playsinline muted></video><canvas id="skel"></canvas></div>
-<div id="status" hidden></div>
-
-<div class="screen" id="menu"><div class="panel">
-  <h1>بسکتبال دستی</h1>
-  <p>با دست خودت شوت بزن.</p>
-  <ol>
-    <li>گوشی رو عمودی تکیه بده و جای پرنور وایسا. سر، شونه‌ها و دست‌هات دیده بشن.</li>
-    <li><b>دریبل:</b> بزن روی توپ، با یه دست یا دست به دست.</li>
-    <li><b>شوت:</b> توپ رو کنار پیشونی یا بالاتر <b>نگه دار</b> تا حلقه سبز بشه، بعد هل بده بالا. تک دست: مچ رو به بالا. دو دست: توپ وسط دست‌ها.</li>
-    <li><b>دوربین:</b> سرت رو بچرخون یا تکون بده.</li>
-    <li><b>ول کردن:</b> دو دست رو از هم باز کن.</li>
-  </ol>
-  <button id="btnCam">شروع با دوربین</button>
-  <button class="alt" id="btnTouch">بدون دوربین (کشیدن انگشت)</button>
-  <p id="err" role="alert"></p>
-</div></div>
-
-<div class="screen" id="over" hidden><div class="panel">
-  <h1>پایان دور</h1>
-  <p id="result"></p>
-  <button id="btnAgain">یه دور دیگه</button>
-</div></div>
-
+<canvas id="g"></canvas>
+<video id="v" playsinline muted></video>
+<div id="menu">
+  <h1 id="title">پینگ پنگ دستی</h1>
+  <p id="msg">کف دستت رو رو به دوربین بگیر؛ همون دسته‌ی توئه. ببرش جلوی توپ و تکون بده.</p>
+  <select id="lv"><option value="0">حریف آسون</option><option value="1" selected>حریف معمولی</option><option value="2">حریف سخت</option></select>
+  <button id="cam">شروع با دوربین</button>
+  <button id="touch">بازی با لمس یا موس</button>
+</div>
 <script>
-"use strict";
-const $ = id => document.getElementById(id);
-const fa = n => Number(n).toLocaleString('fa-IR');
-const cv = $('game'), g = cv.getContext('2d');
-let W, H, F;
-function resize(){
-  const d = Math.min(devicePixelRatio || 1, 2);
-  W = innerWidth; H = innerHeight; cv.width = W*d; cv.height = H*d; g.setTransform(d,0,0,d,0,0);
-  F = Math.min(W*1.15, H*0.95);
-}
-addEventListener('resize', resize); resize();
+const $=id=>document.getElementById(id), cv=$('g'), c=cv.getContext('2d'), video=$('v');
+let W,H,F,HZ;
+function size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;c.setTransform(d,0,0,d,0,0);F=Math.min(W*1.15,H*.95);HZ=H*.22}
+addEventListener('resize',size);size();
+const CZ=-1.25,CY=.85,LEN=2.74,HW=.76;
+const P=(x,y,z)=>{const s=F/(z-CZ);return[W/2+x*s,HZ+(CY-y)*s,s]};
+const poly=(pts,col)=>{c.beginPath();pts.forEach((p,i)=>{const q=P(...p);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])});c.closePath();c.fillStyle=col;c.fill()};
+const line=(a,b,col,w)=>{const p=P(...a),q=P(...b);c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);c.strokeStyle=col;c.lineWidth=w*(p[2]+q[2])/2;c.stroke()};
+const oval=(x,y,rx,ry,col)=>{c.beginPath();c.ellipse(x,y,rx,ry,0,0,7);c.fillStyle=col;c.fill()};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rnd=(a,b)=>a+Math.random()*(b-a);
 
-/* ---------- world ---------- */
-const HOOP={x:0,y:3.05,z:0}, RIM=0.23, TUBE=0.012, BR=0.12, GRAV=9.81, SHOTS=10;
-const DRAG=0.045, MAGNUS=0.006, BOARD={z:-.36,w:.9,y0:2.9,y1:3.96};
-const SPOTS=[[0,4.6],[-2.6,3.9],[2.6,3.9],[-4,2],[4,2],[0,6.2],[-3.6,4.6],[3.6,4.6],[-1.5,4.3],[0,5.2]];
-let camPos={x:0,y:1.9,z:5.6}, yaw=0, shake=0;
-let pitch=0.1, spot={x:0,z:5.6,yaw:0};
-// turn/nod: where the face points. mx/my: where the head is. All relative to how you started.
-const look={yaw:0,pitch:0,x:0,y:0,target:[0,0,0,0],base:null,t:-1e9};
-function moveHead(dt){
-  if(performance.now()-look.t>800) look.target=[0,0,0,0];
-  const ease=1-Math.exp(-dt/.12), lim=(v,m)=>Math.max(-m,Math.min(m,v));
-  ['yaw','pitch','x','y'].forEach((k,i)=>look[k]+=lim((look.target[i]-look[k])*ease,[2.2,1.4,3,2][i]*dt));
-  yaw=spot.yaw-look.yaw; pitch=.1+look.pitch;
-  camPos={x:spot.x+Math.cos(yaw)*look.x, y:1.9+look.y, z:spot.z-Math.sin(yaw)*look.x};
-}
-function readHead(lm,mir,sw,t){
-  const n=mir(lm[0]), a=mir(lm[7]), b=mir(lm[8]);   // nose and ears
-  if(n.v<.5) return;
-  const ears=Math.max(Math.hypot(a.x-b.x,a.y-b.y), sw*.25);
-  const ok=a.v>.3 && b.v>.3;
-  const now=[ok?(n.x-(a.x+b.x)/2)/ears:0, ok?((a.y+b.y)/2-n.y)/ears:0, n.x/sw, -n.y/sw];
-  if(!look.base || t-look.t>2000) look.base=now.slice();
-  look.t=t;
-  const move=(i,gain,max,dead)=>{
-    const d=now[i]-look.base[i], v=Math.sign(d)*Math.max(0,Math.abs(d)-dead)*gain;
-    return smooth('look'+i+':'+gain,Math.max(-max,Math.min(max,v)),t,.8,1.5);
-  };
-  look.target=[move(0,1.1,.65,.02)+move(2,.25,.2,.03), move(1,.8,.32,.02)+move(3,.18,.12,.03), move(2,.9,1.1,.03), move(3,.6,.55,.03)];
-}
-const S={playing:false,mode:null,score:0,shots:0,streak:0,ball:null,held:false,wait:0};
-const P=(x,y,z)=>({x,y,z});
+let me={x:0,y:.25,tx:0,ty:.25,vx:0,vy:0}, foe={x:0}, ball=null, score=[0,0], state='menu', wait=0, note='', ac;
+function beep(f){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.08);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.09)}
 
-function toCam(p){
-  const dx=p.x-camPos.x, dy=p.y-camPos.y, dz=p.z-camPos.z, c=Math.cos(yaw), s=Math.sin(yaw);
-  const x=dx*c-dz*s, f=-dx*s-dz*c;
-  return {x, y:dy*Math.cos(pitch)-f*Math.sin(pitch), z:f*Math.cos(pitch)+dy*Math.sin(pitch)};
+/* each shot: flight to a bounce on the table, then up to the receiver */
+function shoot(from,to,dur,toMe,out){
+  const b=[to.bx,.02,to.bz];
+  ball={a:from,b,e:[to.x,to.y,to.z],t:0,d:dur,leg:0,toMe,out,pos:from.slice()};
 }
-const scr=q=>({x:W/2+q.x/q.z*F, y:H*0.48-q.y/q.z*F, s:F/q.z});
-const project=p=>scr(toCam(p));
-function path(points,close){
-  const q=points.map(toCam), out=[], N=0.25, n=q.length;
-  for(let i=0;i<n;i++){
-    const a=q[i], b=q[(i+1)%n];
-    if(a.z>=N) out.push(a);
-    if((close||i<n-1)&&(a.z>=N)!==(b.z>=N)){const t=(N-a.z)/(b.z-a.z); out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:N})}
-  }
-  g.beginPath(); out.forEach((p,i)=>{const s=scr(p); i?g.lineTo(s.x,s.y):g.moveTo(s.x,s.y)});
-  if(close) g.closePath();
+function foeHit(from){
+  const lv=+$('lv').value, x=rnd(-.55,.55)*(.7+lv*.2);
+  shoot(from,{bx:x*.8,bz:rnd(.45,.85),x,y:rnd(.18,.38),z:.05},[.95,.78,.62][lv],true);
+  beep(520);
 }
-const fill=(pts,c)=>{path(pts,true); g.fillStyle=c; g.fill()};
-const line=(pts,c,w,close)=>{path(pts,close); g.strokeStyle=c; g.lineWidth=w; g.stroke()};
-const wide=(a,b,m,c)=>line([a,b],c,Math.max(2,m*F/Math.max(toCam(a).z,.6)));
-function arc(cx,y,cz,r,a0,a1,n=40){const a=[];for(let i=0;i<=n;i++){const t=a0+(a1-a0)*i/n;a.push(P(cx+Math.cos(t)*r,y,cz+Math.sin(t)*r))}return a}
-
-/* ---------- net: points joined by springs ---------- */
-const NC=12, NR=6, nodes=[], links=[];
-(function(){
-  for(let r=0;r<NR;r++) for(let c=0;c<NC;c++){
-    const k=r/(NR-1), a=(c+(r%2)*.5)/NC*Math.PI*2, rad=RIM*(1-.42*k);
-    const n={x:Math.cos(a)*rad,y:HOOP.y-.44*k,z:Math.sin(a)*rad,pin:r===0};
-    n.px=n.x; n.py=n.y; n.pz=n.z; nodes.push(n);
+function point(mine){
+  score[mine?0:1]++; ball=null; wait=1.4; note=mine?'امتیاز برای تو':'امتیاز برای حریف'; beep(mine?900:180);
+  const [a,b]=score;
+  if((a>=11||b>=11)&&Math.abs(a-b)>=2){
+    state='menu';$('menu').hidden=false;$('title').textContent=a>b?'بردی!':'حریف برد';
+    $('msg').textContent='نتیجه: تو '+a+'، حریف '+b;
   }
-  const link=(i,j,draw)=>links.push({a:nodes[i],b:nodes[j],draw,len:Math.hypot(nodes[i].x-nodes[j].x,nodes[i].y-nodes[j].y,nodes[i].z-nodes[j].z)});
-  for(let r=0;r<NR-1;r++) for(let c=0;c<NC;c++){
-    const i=r*NC+c, d=(r+1)*NC+c, d2=(r+1)*NC+(c+(r%2?1:NC-1))%NC;
-    link(i,d,true); link(i,d2,true);
-  }
-  for(let r=1;r<NR;r++) for(let c=0;c<NC;c++) link(r*NC+c,r*NC+(c+1)%NC,r===NR-1);
-})();
-function stepNet(dt,b){
-  for(const n of nodes){
-    if(n.pin) continue;
-    const vx=(n.x-n.px)*.985, vy=(n.y-n.py)*.985, vz=(n.z-n.pz)*.985;
-    n.px=n.x; n.py=n.y; n.pz=n.z; n.x+=vx; n.y+=vy-GRAV*dt*dt; n.z+=vz;
-  }
-  for(let it=0;it<3;it++){
-    for(const l of links){
-      const dx=l.b.x-l.a.x, dy=l.b.y-l.a.y, dz=l.b.z-l.a.z, d=Math.hypot(dx,dy,dz)||1e-6;
-      const k=(d-l.len)/d*(l.a.pin||l.b.pin?1:.5);
-      if(!l.a.pin){l.a.x+=dx*k; l.a.y+=dy*k; l.a.z+=dz*k}
-      if(!l.b.pin){l.b.x-=dx*k; l.b.y-=dy*k; l.b.z-=dz*k}
-    }
-    if(b) for(const n of nodes){
-      if(n.pin) continue;
-      const dx=n.x-b.x, dy=n.y-b.y, dz=n.z-b.z, d=Math.hypot(dx,dy,dz);
-      if(d<BR && d>1e-6){const k=(BR-d)/d*.7; n.x+=dx*k; n.y+=dy*k; n.z+=dz*k}
-    }
-  }
+}
+function myHit(){
+  const sp=Math.hypot(me.vx,me.vy), p=ball.pos;
+  const tx=clamp((p[0]-me.x)*1.6+me.vx*.22,-.95,.95), out=Math.abs(tx)>HW;
+  shoot(p.slice(),{bx:tx,bz:rnd(1.85,2.45),x:tx*1.1,y:.25,z:LEN+.05},clamp(.9-sp*.13,.48,.9),false,out);
+  ball.power=sp; beep(700); note='';
+}
+function update(dt){
+  const k=Math.min(1,dt*18), ox=me.x, oy=me.y;
+  me.x+=(me.tx-me.x)*k; me.y+=(me.ty-me.y)*k;
+  me.vx+=((me.x-ox)/dt-me.vx)*.3; me.vy+=((me.y-oy)/dt-me.vy)*.3;
+  const lv=+$('lv').value, goal=ball&&!ball.toMe?ball.e[0]:0, step=[.7,1.05,1.5][lv]*dt;
+  foe.x+=clamp(goal-foe.x,-step,step);
+  if(state!=='play')return;
+  if(!ball){ if((wait-=dt)<0){note='';foeHit([foe.x,.3,LEN])} return; }
+  const q=ball; q.t+=dt/(q.d*(q.leg?.45:.55));
+  const u=Math.min(q.t,1), s=q.leg?q.b:q.a, e=q.leg?q.e:q.b;
+  q.pos=s.map((v,i)=>v+(e[i]-v)*u);
+  q.pos[1]+=(q.leg?.1:.22)*4*u*(1-u);
+  if(q.toMe&&q.leg&&u>.65&&Math.hypot(q.pos[0]-me.x,q.pos[1]-me.y)<.23) return myHit();
+  if(u<1)return;
+  if(!q.leg){ if(q.out)return point(false); q.leg=1;q.t=0;beep(380);return; }
+  if(q.toMe)return point(false);
+  const miss=Math.abs(foe.x-q.pos[0])>.22 || Math.random()<[.2,.1,.04][lv]+Math.max(0,q.power-1)*.08;
+  miss?point(true):foeHit(q.pos.slice());
 }
 
-/* ---------- ball physics ---------- */
-// gravity, air drag and the lift from backspin
-function fly(b,dt){
-  const v=Math.hypot(b.vx,b.vy,b.vz), h=Math.hypot(b.vx,b.vz)||1e-6;
-  const lift=MAGNUS*b.spin*v*(b.air?1:0);
-  b.vx+=(-DRAG*v*b.vx-lift*b.vx/h*b.vy/(v||1))*dt;
-  b.vz+=(-DRAG*v*b.vz-lift*b.vz/h*b.vy/(v||1))*dt;
-  b.vy+=(-GRAV-DRAG*v*b.vy+lift*h/(v||1))*dt;
-  b.x+=b.vx*dt; b.y+=b.vy*dt; b.z+=b.vz*dt;
+function hall(){
+  const g=c.createLinearGradient(0,0,0,HZ+H*.2);g.addColorStop(0,'#1d3c58');g.addColorStop(1,'#5d86a3');
+  c.fillStyle=g;c.fillRect(0,0,W,H);
+  for(let i=0;i<5;i++){const x=W*(i+.5)/5;oval(x,H*.035,W*.07,9,'#fff4');oval(x,H*.035,W*.035,4,'#fff')}
+  const Z=6,FY=-.76, top=P(0,1.5,Z)[1], base=P(0,FY,Z)[1];
+  c.fillStyle='#c9d3d8';c.fillRect(0,top,W,base-top);
+  c.fillStyle='#274b6d';c.fillRect(0,base-(base-top)*.3,W,(base-top)*.3);
+  for(let r=0;r<3;r++)for(let i=0;i*22<W;i++){ // spectators
+    const y=top+(base-top)*(.18+r*.17);oval(i*22+r*9,y,6,6,'#e8b894');c.fillStyle=['#d1495b','#2e86ab','#f0a202','#3b7d4f'][(i+r*3)%4];c.fillRect(i*22+r*9-8,y+5,16,11)}
+  c.fillStyle='#c98d4f';c.fillRect(0,base,W,H-base);
+  for(let x=-8;x<=8;x+=.5)line([x,FY,CZ+.5],[x,FY,Z],'#a96f36',.006);
+  line([-3,FY,4.4],[3,FY,4.4],'#fff',.04);
 }
-/* bounce off a surface with normal n: e = springiness, friction also turns sliding into spin */
-function bounce(b,nx,ny,nz,e){
-  const vn=b.vx*nx+b.vy*ny+b.vz*nz;
-  if(vn>=0) return 0;
-  const tx=b.vx-vn*nx, ty=b.vy-vn*ny, tz=b.vz-vn*nz;
-  b.vx=tx*.86-e*vn*nx; b.vy=ty*.86-e*vn*ny; b.vz=tz*.86-e*vn*nz;
-  b.spin*=.55; b.air=false;
-  return -vn;
+function table(){
+  for(const [x,z] of [[-.65,2.5],[.65,2.5],[-.65,.25],[.65,.25]])line([x,0,z],[x,-.76,z],'#222b33',.06);
+  poly([[-HW,0,0],[HW,0,0],[HW,0,LEN],[-HW,0,LEN]],'#12643f');
+  for(const x of [-HW,0,HW])line([x,0,0],[x,0,LEN],'#fff',x?.022:.008);
+  for(const z of [0,LEN])line([-HW,0,z],[HW,0,z],'#fff',.022);
+  poly([[-HW,0,0],[HW,0,0],[HW,-.06,0],[-HW,-.06,0]],'#0b422a');
 }
-function collide(b){
-  // backboard, including its edges
-  const qx=Math.max(-BOARD.w,Math.min(BOARD.w,b.x)), qy=Math.max(BOARD.y0,Math.min(BOARD.y1,b.y)), qz=Math.max(BOARD.z-.05,Math.min(BOARD.z,b.z));
-  let dx=b.x-qx, dy=b.y-qy, dz=b.z-qz, d=Math.hypot(dx,dy,dz);
-  if(d<BR && d>1e-6){
-    const nx=dx/d, ny=dy/d, nz=dz/d; b.x=qx+nx*BR; b.y=qy+ny*BR; b.z=qz+nz*BR;
-    const hit=bounce(b,nx,ny,nz,.68); if(hit>.4){tone(150,.18,'square',Math.min(.14,hit*.03)); shake=Math.min(1,hit*.12); b.touched=true}
-  }
-  // rim
-  const h=Math.hypot(b.x,b.z)||1e-6, cx=b.x/h*RIM, cz=b.z/h*RIM;
-  dx=b.x-cx; dy=b.y-HOOP.y; dz=b.z-cz; d=Math.hypot(dx,dy,dz);
-  if(d<BR+TUBE && d>1e-6){
-    const nx=dx/d, ny=dy/d, nz=dz/d, m=BR+TUBE; b.x=cx+nx*m; b.y=HOOP.y+ny*m; b.z=cz+nz*m;
-    const hit=bounce(b,nx,ny,nz,.62); if(hit>.35){tone(480+Math.random()*60,.3,'triangle',Math.min(.2,hit*.05)); shake=Math.min(1,hit*.15); b.touched=true}
-  }
-  // pole
-  const pd=Math.hypot(b.x,b.z+1.4);
-  if(pd<BR+.09 && b.y<3.2){const nx=b.x/pd, nz=(b.z+1.4)/pd; b.x=nx*(BR+.09); b.z=-1.4+nz*(BR+.09); bounce(b,nx,0,nz,.5)}
-  // floor and fence
-  if(b.y<BR){
-    b.y=BR; const hit=bounce(b,0,1,0,.76);
-    if(hit>.7){thud(hit/6); b.floor++} else b.vy=0;
-    b.spin=Math.hypot(b.vx,b.vz)/BR*.3;
-  }
-  if(b.z<-3.3){b.z=-3.3; bounce(b,0,0,1,.35)}
+function net(){
+  const z=LEN/2;
+  poly([[-.85,0,z],[.85,0,z],[.85,.15,z],[-.85,.15,z]],'#0005');
+  for(let x=-.85;x<=.86;x+=.085)line([x,0,z],[x,.15,z],'#fff5',.004);
+  line([-.85,.15,z],[.85,.15,z],'#fff',.018);
 }
-/* launch speed that lands exactly in the middle of the rim, drag included */
-function solve(from){
-  const dx=-from.x, dz=-from.z, T=.98+Math.hypot(dx,dz)*.055;
-  const v={x:dx/T, y:(HOOP.y-from.y+.5*GRAV*T*T)/T, z:dz/T};
-  for(let i=0;i<8;i++){
-    const b={x:from.x,y:from.y,z:from.z,vx:v.x,vy:v.y,vz:v.z,spin:9,air:true};
-    for(let t=0;t<T-1e-6;t+=1/240) fly(b,1/240);
-    v.x-=b.x/T; v.z-=b.z/T; v.y+=(HOOP.y-b.y)/T;
-  }
-  return v;
+function paddle(x,y,z,col){
+  const [sx,sy,s]=P(x,y,z), r=.115*s;
+  c.fillStyle='#b97a45';c.fillRect(sx-r*.2,sy+r*.7,r*.4,r*.95);
+  oval(sx,sy,r*1.07,r*1.12,'#e0b07a');oval(sx,sy,r,r*1.05,col);
 }
-
-/* ---------- scenery ---------- */
-const rnd=(i,k)=>{const v=Math.sin(i*91.7+k*13.1)*43758.5;return v-Math.floor(v)};
-const skyline=(n,off)=>Array.from({length:n},(_,i)=>({a:-Math.PI+i/n*Math.PI*2,h:.02+rnd(i+off,1)*.1,w:.035+rnd(i+off,2)*.05,i:i+off}));
-const FAR=skyline(110,0), NEAR=skyline(70,500);
-function glow(x,y,r,c){const gr=g.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,c); gr.addColorStop(1,'#0000'); g.fillStyle=gr; g.fillRect(x-r,y-r,r*2,r*2)}
-function drawScene(){
-  const hz=H*0.48+Math.tan(pitch)*F;
-  const sky=g.createLinearGradient(0,0,0,hz);
-  sky.addColorStop(0,'#120f33'); sky.addColorStop(.45,'#3b2464'); sky.addColorStop(.75,'#b0456a'); sky.addColorStop(1,'#ffa04d');
-  g.fillStyle=sky; g.fillRect(-20,-20,W+40,hz+21);
-  g.fillStyle='#fff';
-  for(let i=0;i<60;i++){g.globalAlpha=.2+rnd(i,7)*.6; g.fillRect(rnd(i,5)*W,rnd(i,6)*hz*.45,1.6,1.6)}
-  g.globalAlpha=1;
-  glow(W/2+Math.tan(yaw*.5)*F*.6+W*.2,hz-F*.05,F*.4,'#ffd28ccc');
-  for(const [layer,c,m,lit] of [[FAR,'#4a2456',.7,false],[NEAR,'#1c1234',1,true]]) for(const t of layer){
-    let a=t.a-yaw; a=Math.atan2(Math.sin(a),Math.cos(a)); if(Math.abs(a)>1.2) continue;
-    const x=W/2+Math.tan(a)*F, h=t.h*F*m*(lit?.7:1.15), w=t.w*F;
-    g.fillStyle=c; g.fillRect(x,hz-h,w,h+2);
-    if(lit){g.fillStyle='#ffd27a'; for(let k=0;k<8;k++) if(rnd(t.i,k+3)>.5) g.fillRect(x+w*(.15+.7*rnd(t.i,k+20)),hz-h*(.15+.75*rnd(t.i,k+40)),2,3)}
-  }
-  const gr=g.createLinearGradient(0,hz,0,H); gr.addColorStop(0,'#38243f'); gr.addColorStop(1,'#1d1630');
-  g.fillStyle=gr; g.fillRect(-20,hz,W+40,H-hz+20);
-  fill([P(-9,0,-3.4),P(9,0,-3.4),P(9,0,14),P(-9,0,14)],'#8d3f3c');
-  fill([P(-7.5,0,-1.4),P(7.5,0,-1.4),P(7.5,0,12),P(-7.5,0,12)],'#1d4f97');
-  for(let i=0;i<10;i+=2) fill([P(-7.5,0,-1.4+i*1.34),P(7.5,0,-1.4+i*1.34),P(7.5,0,-.06+i*1.34),P(-7.5,0,-.06+i*1.34)],'#ffffff08');
-  fill([P(-2.45,0,-1.2),P(2.45,0,-1.2),P(2.45,0,4.6),P(-2.45,0,4.6)],'#d96a32');
-  fill(arc(0,0,4.6,1.8,0,Math.PI),'#d96a32');
-  const white='#f4f8ffd0';
-  line([P(-7.5,0,-1.4),P(7.5,0,-1.4),P(7.5,0,12),P(-7.5,0,12)],white,2.5,true);
-  line([P(-2.45,0,-1.2),P(-2.45,0,4.6),P(2.45,0,4.6),P(2.45,0,-1.2)],white,2.5);
-  line(arc(0,0,4.6,1.8,0,Math.PI*2),white,2.5);
-  line([P(-6.6,0,-1.4),...arc(0,0,0,6.75,Math.PI*.93,Math.PI*.07),P(6.6,0,-1.4)],white,2.5);
-  const lamp=project(HOOP); g.save(); g.translate(lamp.x,project(P(0,0,.6)).y); g.scale(1,.35); glow(0,0,F*.45,'#fff3d026'); g.restore();
-  // chain link fence
-  for(let x=-9;x<9;x+=.6){line([P(x,0,-3.4),P(x+2.2,2.2,-3.4)],'#cfd6ff22',1); line([P(x+2.2,0,-3.4),P(x,2.2,-3.4)],'#cfd6ff22',1)}
-  line([P(-9,2.2,-3.4),P(11,2.2,-3.4)],'#9a93b8',2);
-  for(let x=-9;x<=9;x+=3) wide(P(x,0,-3.4),P(x,2.3,-3.4),.06,'#6f688c');
-  // floodlights
-  for(const x of [-6,6]){
-    wide(P(x,0,-3),P(x,5.6,-3),.12,'#231c38');
-    const q=toCam(P(x,5.7,-3)); if(q.z>.5){const p=scr(q); glow(p.x,p.y,p.s*1.6,'#fff7d8aa'); g.fillStyle='#fffbe8'; g.fillRect(p.x-p.s*.3,p.y-p.s*.1,p.s*.6,p.s*.2)}
-  }
+function opponent(){
+  const z=LEN+.45,x=foe.x*.8, [,,s]=P(x,0,z);
+  for(const d of [-.13,.13])line([x+d,.05,z],[x+d*1.5,-.76,z],'#1b2430',.11);
+  line([x,.05,z],[x,.45,z],'#d62839',.34);
+  line([x+.15,.4,z],[foe.x+.14,.18,LEN+.1],'#e8b894',.07);
+  line([x-.15,.4,z],[x-.34,.1,z],'#e8b894',.07);
+  const h=P(x,.66,z);oval(h[0],h[1],.12*s,.135*s,'#e8b894');oval(h[0],h[1]-.075*s,.125*s,.075*s,'#2b1b12');
+  for(const d of [-.045,.045])oval(h[0]+d*s,h[1],.015*s,.015*s,'#222');
+  paddle(foe.x,.22,LEN+.08,'#222');
 }
-function drawHoop(){
-  wide(P(0,0,-1.4),P(0,3.2,-1.4),.2,'#191329'); wide(P(0,0,-1.4),P(0,1.8,-1.4),.3,'#2f5fd0');
-  wide(P(0,3.2,-1.4),P(0,3.35,BOARD.z-.05),.12,'#191329');
-  const bz=BOARD.z, face=[P(-.9,BOARD.y0,bz),P(.9,BOARD.y0,bz),P(.9,BOARD.y1,bz),P(-.9,BOARD.y1,bz)];
-  fill(face,'#bfe0ff40');
-  fill([P(-.75,BOARD.y0,bz),P(-.45,BOARD.y0,bz),P(.15,BOARD.y1,bz),P(-.15,BOARD.y1,bz)],'#ffffff22');
-  line(face,'#f5faff',Math.max(3,.035*project(HOOP).s),true);
-  line([P(-.3,3.06,bz),P(.3,3.06,bz),P(.3,3.5,bz),P(-.3,3.5,bz)],'#fff',2.5,true);
-  wide(P(0,3.05,bz),P(0,3.05,-RIM),.07,'#e2480f');
+function draw(){
+  hall();opponent();table();
+  const q=ball, far=q&&q.pos[2]>LEN/2;
+  if(!far)net();
+  if(q){const [x,y,z]=q.pos;
+    if(Math.abs(x)<HW&&z>0&&z<LEN){const s=P(x,0,z);oval(s[0],s[1],.035*s[2],.014*s[2],'#0006')}
+    const b=P(x,y,z);oval(b[0],b[1],.032*b[2],.032*b[2],'#ffd60a');oval(b[0]-.01*b[2],b[1]-.01*b[2],.01*b[2],.01*b[2],'#fff7a8')}
+  if(far)net();
+  c.globalAlpha=.85;paddle(me.x,me.y,.05,'#d00000');c.globalAlpha=1;
+  c.textAlign='center';c.fillStyle='#fff';c.direction='rtl';
+  c.font='bold 24px Tahoma';c.fillText('تو '+score[0]+'  |  حریف '+score[1],W/2,H*.09+14);
+  c.font='18px Tahoma';c.fillText(note,W/2,H*.09+44);
 }
-/* rim and net pieces, farther or nearer than the ball */
-function drawRing(cut,nearer){
-  const s=project(HOOP).s, z=p=>toCam(p).z, ok=(a,b)=>((z(a)+z(b))/2<cut)===nearer;
-  g.lineCap='round';
-  for(const l of links) if(l.draw && ok(l.a,l.b)) line([l.a,l.b],'#ffffffcc',Math.max(1,.009*s));
-  const ring=arc(0,HOOP.y,0,RIM,0,Math.PI*2,32);
-  for(let i=0;i<32;i++) if(ok(ring[i],ring[i+1])){
-    line([ring[i],ring[i+1]],'#ff5a1f',Math.max(3,.042*s));
-  }
-}
-function ball2d(x,y,r,rot){
-  g.save(); g.translate(x,y);
-  const gr=g.createRadialGradient(-r*.35,-r*.4,r*.05,0,0,r*1.05);
-  gr.addColorStop(0,'#ffb35c'); gr.addColorStop(.55,'#e2691a'); gr.addColorStop(1,'#7c2a05');
-  g.fillStyle=gr; g.beginPath(); g.arc(0,0,r,0,7); g.fill(); g.clip();
-  g.strokeStyle='#2a0f00'; g.lineWidth=Math.max(1,r*.045);
-  // seams roll with the spin
-  g.beginPath(); g.moveTo(0,-r); g.lineTo(0,r); g.stroke();
-  for(let i=0;i<3;i++){const c=Math.cos(rot+i*Math.PI/3); g.beginPath(); g.ellipse(0,0,r,Math.max(.5,Math.abs(c)*r),0,c<0?Math.PI:0,c<0?Math.PI*2:Math.PI); if(i!==1)g.stroke(); else{g.beginPath(); g.moveTo(-r,c*r*.6); g.quadraticCurveTo(0,c*r*1.3,r,c*r*.6); g.stroke()}}
-  for(const k of [-1,1]){g.beginPath(); g.arc(k*r*1.35,0,r*1.02,k<0?-.75:Math.PI-.75,k<0?.75:Math.PI+.75); g.stroke()}
-  g.fillStyle='#ffffff30'; g.beginPath(); g.ellipse(-r*.35,-r*.45,r*.28,r*.16,-.7,0,7); g.fill();
-  g.restore();
-}
-const sparks=[];
-function burst(p,n){for(let i=0;i<n;i++) sparks.push({x:p.x,y:p.y,vx:(Math.random()-.5)*500,vy:-Math.random()*420,t:1,c:['#ffd23f','#ff6b35','#5ef38c','#4cc9f0','#fff'][i%5]})}
-function drawSparks(dt){
-  for(let i=sparks.length-1;i>=0;i--){const p=sparks[i]; p.t-=dt*.8; p.vy+=700*dt; p.x+=p.vx*dt; p.y+=p.vy*dt;
-    if(p.t<=0){sparks.splice(i,1); continue} g.globalAlpha=p.t; g.fillStyle=p.c; g.fillRect(p.x,p.y,6,9)}
-  g.globalAlpha=1;
-}
-
-/* ---------- sound ---------- */
-let ac;
-function tone(f,dur,type='sine',vol=.18,delay=0){
-  if(!ac) return;
-  const o=ac.createOscillator(), a=ac.createGain(), t=ac.currentTime+delay;
-  o.type=type; o.frequency.value=f; a.gain.setValueAtTime(vol,t); a.gain.exponentialRampToValueAtTime(.001,t+dur);
-  o.connect(a).connect(ac.destination); o.start(t); o.stop(t+dur);
-}
-function thud(power=1){
-  if(!ac) return;
-  const t=ac.currentTime, vol=Math.min(1,power);
-  // low body of the bounce
-  const o=ac.createOscillator(), a=ac.createGain();
-  o.frequency.setValueAtTime(190,t); o.frequency.exponentialRampToValueAtTime(62,t+.14);
-  a.gain.setValueAtTime(.8*vol,t); a.gain.exponentialRampToValueAtTime(.001,t+.24);
-  o.connect(a).connect(ac.destination); o.start(t); o.stop(t+.25);
-  // slap of rubber on the court, audible on small phone speakers
-  const buf=ac.createBuffer(1,ac.sampleRate*.08,ac.sampleRate), d=buf.getChannelData(0);
-  for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,4);
-  const n=ac.createBufferSource(), f=ac.createBiquadFilter(), na=ac.createGain();
-  n.buffer=buf; f.type='bandpass'; f.frequency.value=900; f.Q.value=.8; na.gain.value=.9*vol;
-  n.connect(f).connect(na).connect(ac.destination); n.start(t);
-}
-let toastT;
-function toast(text,color='#fff'){const e=$('toast');e.textContent=text;e.style.color=color;clearTimeout(toastT);toastT=setTimeout(()=>e.textContent='',1300)}
-function status(t){$('status').textContent=t;$('status').hidden=!t}
-
-/* ---------- game ---------- */
-function placeSpot(){
-  const [x,z]=SPOTS[S.shots % SPOTS.length];
-  const d=Math.hypot(x,z), k=(d+.9)/d;
-  spot={x:x*k,z:z*k,yaw:Math.atan2(x,z)}; moveHead(0);
-  S.from=P(x,2.05,z);
-}
-function hud(){
-  $('score').textContent=fa(S.score);
-  $('left').textContent=fa(SHOTS-S.shots)+' شوت مونده';
-  $('streakBox').hidden=S.streak<2; $('streakBox').textContent=fa(S.streak)+' تا پشت سر هم';
-}
-function startRound(){
-  B.state='none'; B.count=0; B.dribble=false; look.base=null; Object.assign(S,{playing:true,score:0,shots:0,streak:0,ball:null,held:false,wait:0});
-  $('menu').hidden=$('over').hidden=true; placeSpot(); hud();
-}
-/* ratio: hand speed / ideal speed. aim: -1..1. Small errors are forgiven. */
-function shoot(ratio,aim){
-  if(!S.playing || S.ball || S.wait>0) return;
-  const soft=(v,dead)=>Math.sign(v)*Math.max(0,Math.abs(v)-dead);
-  const from=S.from, v=solve(from), d=Math.hypot(from.x,from.z);
-  const k=1+Math.max(-.13,Math.min(.13,soft(ratio-1,.18)*.16))+(Math.random()-.5)*.012;
-  const side=soft(aim,.2)*.55/(.98+d*.055)+(Math.random()-.5)*.05;
-  S.ball={x:from.x,y:from.y,z:from.z, vx:v.x*k+from.z/d*side, vy:v.y*(1+(k-1)*.35), vz:v.z*k-from.x/d*side,
-    spin:9, air:true, t:0, rot:0, floor:0, touched:false, scored:false, judged:false, end:0, trail:[]};
-  S.held=false;
-  toast(ratio<.72?'کم‌زور!':ratio>1.32?'پرزور!':'شوت!','#ffe9c7');
-  tone(330,.12,'triangle');
-}
-function judge(b){
-  if(b.judged) return; b.judged=true; b.end=b.t+1.1;
-  if(!b.scored){S.streak=0; toast('خطا','#ff9a8a')}
-}
-function step(dt){
-  const b=S.ball; stepNet(dt,b); if(!b) return;
-  const py=b.y;
-  b.t+=dt; b.rot+=b.spin*dt; fly(b,dt); collide(b);
-  // the net slows the ball as it falls through
-  if(b.y<HOOP.y && b.y>HOOP.y-.42 && Math.hypot(b.x,b.z)<RIM){const k=1-4.5*dt; b.vx*=k; b.vz*=k; b.vy*=1-1.8*dt}
-  if(!b.scored && py>=HOOP.y && b.y<HOOP.y && Math.hypot(b.x,b.z)<RIM){
-    b.scored=true; S.streak++;
-    const clean=!b.touched, pts=(Math.hypot(S.from.x,S.from.z)>5.5?3:2)+(clean?1:0); S.score+=pts;
-    toast((clean?'تمیز! +':'گل! +')+fa(pts),'#8dff7a'); burst(project(HOOP),clean?70:40);
-    [660,880,1320].forEach((f,i)=>tone(f,.25,'sine',.16,i*.09)); hud(); judge(b);
-  }
-  if(b.floor>0 || b.t>5) judge(b);
-  if(b.judged && b.t>b.end){S.ball=null; S.shots++; S.wait=.25; hud()}
-}
-function finish(){
-  S.playing=false; $('over').hidden=false;
-  $('result').textContent='امتیازت: '+fa(S.score);
-}
-
-/* ---------- hands ---------- */
-const hands={l:null,r:null};  // {x,y,pts}: screen wrist + 21 finger points in palm lengths
-// relaxed open hand (right; mirrored for left) until the finger model sees the real one
-const OPEN=[[0,0,0],[-.35,.25,0],[-.62,.5,.05],[-.8,.75,.12],[-.93,.95,.2],[-.32,.98,0],[-.4,1.36,.08],[-.45,1.6,.18],[-.48,1.8,.3],
-  [0,1,0],[0,1.44,.08],[0,1.72,.19],[0,1.95,.32],[.29,.93,0],[.35,1.32,.08],[.39,1.55,.18],[.42,1.75,.3],
-  [.52,.8,0],[.63,1.08,.07],[.7,1.28,.15],[.75,1.46,.25]].map(([x,y,z])=>({x,y,z}));
-const HAND=.115;   // palm length in metres
-/* a little weight: the drawn hand is a damped spring behind the tracked one */
-const limb={l:null,r:null};
-function kick(s,vx,vy,vz=0){const m=limb[s]; if(m){m.vx+=vx; m.vy+=vy; m.vz+=vz}}
-function stepLimbs(dt){
-  for(const s of ['l','r']){
-    const h=hands[s]; if(!h){limb[s]=null; continue}
-    const holding=B.state==='held' && (B.by===s||B.by==='lr');
-    const t=toNear(h.x,h.y,holding?B.z-.05:Z0);
-    if(holding && B.by==='lr') t.x=s==='l'?Math.min(t.x,B.x-BR*1.05):Math.max(t.x,B.x+BR*1.05);
-    const m=limb[s]||(limb[s]={x:t.x,y:t.y,z:t.z,vx:0,vy:0,vz:0});
-    for(let i=0;i<4;i++) for(const k of ['x','y','z']){
-      m['v'+k]+=((t[k]-m[k])*900-m['v'+k]*44)*dt/4; m[k]+=m['v'+k]*dt/4;
-    }
-  }
-}
-/* a shaded tube between two points in front of the camera; kept in a list and painted far to near */
-function tube(out,a,b,ra,rb,c){
-  if(a.z<.2||b.z<.2) return;
-  out.push({z:(a.z+b.z)/2, draw(){
-    const x1=sx(a.x,a.z), y1=sy(a.y,a.z), x2=sx(b.x,b.z), y2=sy(b.y,b.z), r1=ra*F/a.z, r2=rb*F/b.z;
-    const d=Math.hypot(x2-x1,y2-y1), ang=Math.atan2(y2-y1,x2-x1);
-    g.beginPath();
-    if(d<=Math.abs(r1-r2)+.5) g.arc(r1>r2?x1:x2, r1>r2?y1:y2, Math.max(r1,r2),0,7);
-    else{const q=Math.acos((r1-r2)/d); g.arc(x1,y1,r1,ang+q,ang-q+Math.PI*2); g.arc(x2,y2,r2,ang-q,ang+q); g.closePath()}
-    // light from the upper left, across the tube
-    let nx=-Math.sin(ang), ny=Math.cos(ang); if(nx*-.5+ny*-.85<0){nx=-nx; ny=-ny}
-    const r=Math.max(r1,r2), mx=(x1+x2)/2, my=(y1+y2)/2, gr=g.createLinearGradient(mx+nx*r,my+ny*r,mx-nx*r,my-ny*r);
-    gr.addColorStop(0,c[0]); gr.addColorStop(.3,c[1]); gr.addColorStop(.7,c[0]); gr.addColorStop(1,c[2]);
-    g.fillStyle=gr; g.fill();
-  }});
-}
-const SKIN=['#d99a6c','#f4c096','#8f5636'], NAIL=['#efbba6','#ffded2','#b87a66'], SHIRT=['#e0a526','#ffd257','#8a5f0c'], BAND=['#e9e9f2','#fff','#8d8da6'];
-const mix=(a,b,k)=>({x:a.x+(b.x-a.x)*k, y:a.y+(b.y-a.y)*k, z:a.z+(b.z-a.z)*k});
-function arm3d(out,s){
-  const m=limb[s]; if(!m) return;
-  const side=s==='l'?-1:1;
-  const sh={x:side*.3,y:-.56,z:.5}, wr={x:m.x,y:m.y,z:m.z};
-  const el=mix(sh,wr,.48); el.x+=side*.08; el.y-=.11;
-  const path=(a,b,ra,rb,c,n)=>{for(let i=0;i<n;i++) tube(out,mix(a,b,i/n),mix(a,b,(i+1)/n),ra+(rb-ra)*i/n,ra+(rb-ra)*(i+1)/n,c)};
-  path(sh,mix(sh,el,.6),.07,.058,SHIRT,2); path(mix(sh,el,.6),el,.052,.044,SKIN,1);
-  path(el,mix(el,wr,.35),.044,.049,SKIN,2); path(mix(el,wr,.35),wr,.049,.029,SKIN,3);
-  path(mix(el,wr,.84),mix(el,wr,.95),.036,.034,BAND,1);
-  // hand
-  const src=fingers[s] && hands[s].pts ? hands[s].pts : OPEN.map(p=>({x:p.x*-side,y:p.y,z:p.z}));
-  const q=src.map(p=>({x:wr.x+p.x*HAND, y:wr.y+p.y*HAND, z:wr.z+p.z*HAND}));
-  const palm=[0,1,5,9,13,17].map(i=>q[i]);
-  out.push({z:palm.reduce((n,p)=>n+p.z,0)/6+.004, draw(){
-    g.beginPath(); palm.forEach((p,i)=>{const X=sx(p.x,p.z), Y=sy(p.y,p.z); i?g.lineTo(X,Y):g.moveTo(X,Y)});
-    g.closePath(); g.fillStyle=SKIN[0]; g.fill();
-  }});
-  const bone=(i,j,ra,rb)=>tube(out,q[i],q[j],ra,rb,SKIN);
-  bone(0,1,.032,.027);
-  for(const i of [5,9,13,17]) bone(0,i,.028,.018);
-  bone(5,9,.018,.018); bone(9,13,.018,.018); bone(13,17,.017,.015);
-  bone(1,2,.026,.019); bone(2,3,.019,.016); bone(3,4,.016,.012);
-  for(const f of [5,9,13,17]){
-    const k=f===17?.85:1;
-    bone(f,f+1,.018*k,.015*k); bone(f+1,f+2,.015*k,.0135*k); bone(f+2,f+3,.0135*k,.0115*k);
-  }
-  // nails show only when the back of the hand faces the player
-  const u={x:q[5].x-q[0].x,y:q[5].y-q[0].y}, v={x:q[17].x-q[0].x,y:q[17].y-q[0].y};
-  if((u.x*v.y-u.y*v.x)*side<0) for(const f of [4,8,12,16,20]){
-    const a=mix(q[f-1],q[f],.55), b=mix(q[f-1],q[f],.98); a.z-=.012; b.z-=.012; tube(out,a,b,.0075,.007,NAIL);
-  }
-}
-
-/* ---------- the ball near the player ----------
-   A real body in front of the camera (metres: x right, y up from eye level, z away).
-   Hands can hold it, let go of it, slap it or throw it any way. */
-const Z0=1.2, KX=.35;                       // hand depth; metres per shoulder width of arm motion
-const WRIST_UP=30;                          // degrees above level; higher number = wrist must be more upright to shoot
-const SET_TIME=220, PUSH=.4;                  // ms to hold the shooting pose; push distance in shoulder widths
-const B={state:'none',x:0,y:0,z:Z0,vx:0,vy:0,vz:0,rot:0,spin:0,by:'',t:0,cool:0,dribble:false,bounces:0,grip:0,count:0,from:null,last:'r',set:{since:0,ready:0,base:0,seen:0},trail:[],pop:0,hv:{x:0,y:0,z:0},squash:0};
-const sx=(x,z)=>W/2+x/z*F, sy=(y,z)=>H*.48-y/z*F;
-const toNear=(X,Y,z=Z0)=>({x:(X-W/2)/F*z, y:(H*.48-Y)/F*z, z});
-function floorAt(z){ // meets the bottom of the screen nearby and the court farther away
-  const near=(H*.52-Math.max(96,H*.14))/F, k=Math.max(0,Math.min(1,(z-Z0)/2.5));
-  return -(near+(1.9/z+.1-near)*k)*z;
-}
-/* screen point -> world, so a shot starts exactly where the ball is */
-function nearToWorld(x,y,z){
-  const c=Math.cos(yaw), s=Math.sin(yaw), f=z*Math.cos(pitch)-y*Math.sin(pitch), dy=y*Math.cos(pitch)+z*Math.sin(pitch);
-  return P(camPos.x+x*c-f*s, camPos.y+dy, camPos.z-x*s-f*c);
-}
-const liveArms=()=>['l','r'].filter(s=>hands[s]);
-/* hand raised above the head: the ball comes to it */
-const isUp=s=>arms[s].up>G.head+.2;
-/* wrist up (fingers pointing up, not flopped forward or down): only then a one-hand shot can go */
-const cocked=s=>arms[s].t-arms[s].upAt<130;
-/* where a held ball belongs */
-function holdPoint(by){
-  const u=Math.min(W,H), R=BR*F/Z0;
-  if(by==='lr') return toNear((hands.l.x+hands.r.x)/2, (hands.l.y+hands.r.y)/2-R*.3);
-  const h=hands[by], high=isUp(by)?1:Math.max(0,Math.min(1,((arms[by].up||0)-G.head-.2)*2));
-  return toNear(h.x, h.y+R*(.85-1.75*high));  // under the palm to dribble, above it overhead
-}
-function hold(by){
-  const loose=B.state==='free';
-  const v=loose?{x:B.vx,y:B.vy,z:B.vz}:{x:0,y:-.4,z:0};
-  B.hv={x:v.x*.35,y:v.y*.35,z:v.z*.2}; B.squash=Math.min(.12,.03+Math.hypot(v.x,v.y)*.025);
-  for(const s of by==='lr'?['l','r']:[by]) kick(s,v.x*.25,v.y*.3,v.z*.1);   // the hand gives under the weight
-  B.state='held'; B.by=by; B.dribble=false; B.t=0; B.set={since:0,ready:0,base:0,seen:0}; B.trail=[];
-  for(const s of ['l','r']) arms[s].hist=[];   // a shot needs a fresh upward push
-  B.grip = by==='lr' ? Math.hypot(arms.l.off-arms.r.off, arms.l.up-arms.r.up) : 0;
-}
-function letGo(vx,vy,vz,dribble=false){
-  Object.assign(B,{state:'free',vx,vy,vz,dribble,t:0,cool:dribble?.08:.22,bounces:0,spin:dribble?3:vx*5+4});
-  if(!dribble) for(const s of ['l','r']) arms[s].hist=[];
-}
-function comeBack(){
-  const live=liveArms(); if(!live.length) return;
-  B.state='return'; B.t=0; B.from={x:B.x,y:B.y,z:B.z}; if(B.dribble){B.count=0; B.dribble=false}
-  B.by = live.length===2 && Math.hypot(arms.l.off-arms.r.off,arms.l.up-arms.r.up)<1.6 ? 'lr' : live.sort((a,b)=>arms[b].up-arms[a].up)[0];
-}
-function stepNear(dt){
-  if(S.mode!=='cam') return;
-  if(!S.playing||S.ball||S.wait>0){B.state='none'; return}
-  const live=liveArms();
-  B.cool-=dt; B.t+=dt; B.squash*=Math.max(0,1-12*dt);
-  if(B.state==='none'){
-    if(!live.length) return;
-    Object.assign(B,toNear(W/2,H+60)); comeBack();
-  }
-  // a raised arm calls the ball straight into that hand
-  if(B.state!=='held' && B.cool<=0){
-    const ups=live.filter(isUp).sort((a,b)=>arms[b].up-arms[a].up);
-    const s=ups.length===2 && Math.hypot(arms.l.off-arms.r.off,arms.l.up-arms.r.up)<1.5 ? 'lr' : ups[0];
-    if(s && !(B.state==='return' && B.by===s)){
-      B.state='return'; B.by=s; B.t=0; B.dribble=false; B.from={x:B.x,y:B.y,z:B.z};
-    }
-  }
-  if(B.state==='held'){
-    const need=B.by==='lr'?['l','r']:[B.by];
-    if(!need.every(s=>hands[s])){letGo(0,0,0); return}
-    const p=holdPoint(B.by);
-    for(const k of ['x','y','z']){B.hv[k]+=((p[k]-B[k])*650-B.hv[k]*40)*dt; B[k]+=B.hv[k]*dt}
-    B.rot+=B.hv.x*dt*5;
-    return;
-  }
-  if(B.state==='return'){
-    if(B.by==='lr'?!(hands.l&&hands.r):!hands[B.by]){comeBack(); if(!live.length) B.state='none'; return}
-    const p=holdPoint(B.by), k=Math.min(1,B.t/(isUp(B.by==='lr'?'r':B.by)?.18:.4)), e=k*k*(3-2*k);
-    B.x=B.from.x+(p.x-B.from.x)*e; B.y=B.from.y+(p.y-B.from.y)*e+Math.sin(k*Math.PI)*.12; B.z=B.from.z+(p.z-B.from.z)*e;
-    B.rot+=dt*6; if(k>=1) hold(B.by);
-    return;
-  }
-  // free flight
-  const grav=GRAV*(B.dribble?1.9:1);   // a dribbled ball snaps down and up
-  if(B.dribble){B.trail.push({x:B.x,y:B.y,z:B.z}); if(B.trail.length>24) B.trail.shift()}
-  B.vy-=grav*dt; const drag=1-.12*dt; B.vx*=drag; B.vz*=drag;
-  B.x+=B.vx*dt; B.y+=B.vy*dt; B.z=Math.max(.95,B.z+B.vz*dt); B.rot+=B.spin*dt;
-  const fl=floorAt(B.z)+BR;
-  if(B.y<fl){
-    B.y=fl;
-    if(B.vy<-.5){
-      const hit=-B.vy; thud(Math.min(1,hit/3)); shake=Math.min(1,hit*(B.dribble?.16:.07)); B.bounces++; B.squash=.2;
-      B.vy=hit*.78; B.vx*=.86; B.vz*=.86; B.spin=B.vx*6+B.vz*3;
-      if(B.dribble){ // a gentle tap comes back up to the hand
-        B.count++; dribbleFx(); $('left').textContent=fa(SHOTS-S.shots)+' شوت · دریبل '+fa(B.count);
-        const o=B.last==='l'?'r':'l';
-        B.by = hands[o] && arms[o].up>-1 ? o : (hands[B.last]?B.last:o);   // other hand ready: cross over
-        const h=hands[B.by];
-        if(h){const p=toNear(h.x,h.y+BR*F/Z0*.6); B.vy=Math.sqrt(2*grav*Math.max(.08,p.y-fl+.05)); const tt=B.vy/grav; B.vx=(p.x-B.x)/tt; B.vz=(Z0-B.z)/tt}
-      }
-    } else {B.vy=0; B.vx*=1-2*dt; B.vz*=1-2*dt}
-  }
-  // hands touching the loose ball
-  if(B.cool<=0 && B.z<1.7){
-    const R=BR*F/Z0, X=sx(B.x,B.z), Y=sy(B.y,B.z);
-    if(B.dribble){
-      // either hand may take the next dribble, once the ball is on its way back up
-      if(B.bounces>0) for(const s of live){
-        const a=arms[s], dy=hands[s].y-Y;
-        if(Math.abs(hands[s].x-X)>R*2.4 || dy<-R*3 || dy>R*2) continue;
-        if(a.vy<-1){strike(s,a.vx,a.vy); return}
-        if(B.vy<-.8 && Math.abs(dy)<R*1.8){B.last=s; hold(s); tone(200,.06); return}   // not pushed: caught
-      }
-    } else {
-      const touching=live.filter(s=>Math.hypot(hands[s].x-X,hands[s].y-Y)<R*1.9);
-      for(const s of touching){
-        const a=arms[s];
-        if(a.vy<-1.3){strike(s,a.vx,a.vy); return}
-      }
-      if(touching.length && Math.hypot(B.vx,B.vy,B.vz)<5){
-        const other=touching[0]==='l'?'r':'l';
-        const both=hands[other] && Math.hypot(arms.l.off-arms.r.off,arms.l.up-arms.r.up)<1.5 && (touching.length===2 || Math.hypot(hands[other].x-X,hands[other].y-Y)<R*2.6);
-        hold(both?'lr':touching[0]); tone(200,.06); return;
-      }
-    }
-  }
-  // out of reach, gone or stopped: it returns
-  const X=sx(B.x,B.z);
-  if(X<-80||X>W+80||B.z>7||B.bounces>=(B.dribble?2:3)||B.t>2.6) comeBack();
-}
-/* a hand (or two) pushing the ball down: always a dribble */
-function strike(by,vx,vy){
-  B.by = B.last = by==='lr' ? (hands.r?'r':'l') : by;
-  for(const s of by==='lr'?['l','r']:[by]) kick(s,0,-.7,.15);
-  letGo(vx*KX*.3, -Math.max(2,Math.min(3.4,-vy*KX*1.3)), 0, true);
-  tone(170,.05,'sine',.08);
-}
-const rings=[];
-const heat=()=>B.count>=12?'#ff4d2e':B.count>=6?'#ffc53d':'#ffffff';
-function dribbleFx(){
-  const fl=floorAt(B.z), X=sx(B.x,B.z), Y=sy(fl,B.z), R=BR*F/B.z;
-  rings.push({x:X,y:Y,r:R,t:0,c:heat()}); B.pop=1;
-  for(let i=0;i<10;i++) sparks.push({x:X+(Math.random()-.5)*R,y:Y,vx:(Math.random()-.5)*260,vy:-60-Math.random()*160,t:.45,c:B.count>=6?heat():'#ffd9b0'});
-  tone(260*Math.pow(2,Math.min(B.count,18)/12),.1,'sine',.07);   // each dribble a note higher
-  navigator.vibrate?.(18);
-  if(B.count%5===0) toast(fa(B.count)+' دریبل!'+(B.count>=10?' 🔥':''),heat());
-}
-function drawDribbleFx(dt){
-  for(let i=rings.length-1;i>=0;i--){
-    const p=rings[i]; p.t+=dt*2.6; if(p.t>=1){rings.splice(i,1); continue}
-    g.globalAlpha=1-p.t; g.strokeStyle=p.c; g.lineWidth=5*(1-p.t)+1; g.beginPath(); g.ellipse(p.x,p.y,p.r*(1+p.t*2.4),p.r*(.3+p.t*.7),0,0,7); g.stroke();
-  }
-  // streak behind a dribbled ball, on fire after a long run
-  if(B.dribble && B.state==='free') B.trail.forEach((p,i)=>{
-    const k=i/B.trail.length; g.globalAlpha=k*(B.count>=6?.4:.14); g.fillStyle=B.count>=6?heat():'#ffb46e';
-    g.beginPath(); g.arc(sx(p.x,p.z),sy(p.y,p.z),BR*F/p.z*(.35+k*.55),0,7); g.fill();
-  });
-  g.globalAlpha=1;
-  B.pop=Math.max(0,B.pop-dt*5);
-  if(B.count>1 && B.state!=='none'){
-    g.font=`800 ${34+B.pop*18}px Vazirmatn,Tahoma,sans-serif`; g.textAlign='center'; g.fillStyle=heat(); g.fillText('×'+fa(B.count),W*.16,H*.42);
-  }
-}
-function drawNear(){
-  if(B.state==='none'||B.z<.5) return;
-  const R=BR*F/B.z, fl=floorAt(B.z), X=sx(B.x,B.z), Y=sy(B.y,B.z), h=Math.max(0,B.y-BR-fl);
-  const stretch=B.dribble && B.state==='free' && h>.08 ? Math.min(.12,Math.abs(B.vy)*.03) : 0;
-  const squash=B.squash-stretch;
-  g.save(); g.translate(X,Y+R*squash); g.scale(1+squash*.6,1-squash); ball2d(0,0,R,B.rot); g.restore();
-  if(B.state==='held' && B.set.since){
-    const k=B.set.ready?1:Math.min(1,(performance.now()-B.set.since)/SET_TIME);
-    g.strokeStyle=B.set.ready?'#8dff7a':'#ffd23f'; g.lineWidth=5; g.lineCap='round'; g.beginPath(); g.arc(X,Y,R*1.18,-Math.PI/2,-Math.PI/2+k*Math.PI*2); g.stroke();
-  }
-}
-function nearShadow(){
-  if(B.state==='none'||B.z<.5) return;
-  const R=BR*F/B.z, fl=floorAt(B.z), h=Math.max(0,B.y-BR-fl);
-  g.fillStyle=`rgba(0,0,0,${.45/(1+h*2.5)})`; g.beginPath(); g.ellipse(sx(B.x,B.z),sy(fl,B.z),R*(1.15-Math.min(.5,h*.5)),R*.25,0,0,7); g.fill();
-}
-function drawHands(){
-  const u=Math.min(W,H), items=[];
-  if(S.mode==='cam'){
-    nearShadow(); drawDribbleFx(frameDt);
-    if(B.state!=='none') items.push({z:B.z,draw:drawNear});
-    arm3d(items,'l'); arm3d(items,'r');
-    items.sort((a,b)=>b.z-a.z).forEach(i=>i.draw());
-  } else if(!S.ball && S.wait<=0) ball2d(W/2,H*.8,u*.12,0);
-}
-function drawBall(b){
-  const q=toCam(b); if(q.z<.25) return;
-  const s=scr(q);
-  b.trail.push(P(b.x,b.y,b.z)); if(b.trail.length>9) b.trail.shift();
-  if(!b.judged) b.trail.forEach((p,i)=>{const t=project(p); g.fillStyle=`rgba(255,190,110,${i*.022})`; g.beginPath(); g.arc(t.x,t.y,BR*t.s*(.3+i*.07),0,7); g.fill()});
-  ball2d(s.x,s.y,BR*s.s,b.rot);
-}
-
-let last=performance.now(), frameDt=0;
+let last=performance.now(), model=null, vt=-1;
 function frame(now){
-  const dt=Math.max(0,Math.min(.05,(now-last)/1000)); last=now; frameDt=dt;
-  if(S.mode==='cam'){track(now); moveHead(dt); stepLimbs(dt)}
-  if(S.playing && S.wait>0){S.wait-=dt; if(S.wait<=0){ if(S.shots>=SHOTS) finish(); else placeSpot(); }}
-  for(let i=0;i<5;i++) step(dt/5);
-  for(let i=0;i<4;i++) stepNear(dt/4);
-  shake=Math.max(0,shake-dt*4);
-  g.save(); g.translate((Math.random()-.5)*shake*7,(Math.random()-.5)*shake*7);
-  drawScene();
-  const b=S.ball;
-  if(b){
-    const q=toCam(b), h=1/(1+b.y*.5);
-    if(q.z>.25){const sh=project(P(b.x,0,b.z)); if(toCam(P(b.x,0,b.z)).z>.25){g.fillStyle=`rgba(0,0,0,${.45*h})`; g.beginPath(); g.ellipse(sh.x,sh.y,sh.s*BR*1.2,sh.s*BR*.4,0,0,7); g.fill()}}
+  const dt=clamp((now-last)/1000,.001,.05);last=now;
+  if(model&&video.readyState>1&&video.currentTime!==vt){
+    vt=video.currentTime;
+    const h=model.detectForVideo(video,now).landmarks[0];
+    if(h){let x=0,y=0;for(const i of [0,5,9,13,17]){x+=h[i].x/5;y+=h[i].y/5}
+      me.tx=clamp((.5-x)*2.6,-.95,.95);me.ty=clamp((.75-y)*1.1,.02,.7)}
+    else if(state==='play')note='دستت رو جلوی دوربین بگیر';
+    if(h&&note.startsWith('دستت'))note='';
   }
-  const behind = b && b.z<BOARD.z;
-  if(behind) drawBall(b);
-  drawHoop();
-  const cut = b && !behind && Math.hypot(b.x,b.z)<.6 && Math.abs(b.y-HOOP.y)<.7 ? toCam(b).z : null;
-  if(cut===null){drawRing(1e9,false); drawRing(1e9,true); if(b&&!behind) drawBall(b)}
-  else {drawRing(cut,false); drawBall(b); drawRing(cut,true)}
-  drawSparks(dt);
-  g.restore();
-  if(S.playing) drawHands();
-  requestAnimationFrame(frame);
+  update(dt);draw();requestAnimationFrame(frame);
 }
-
-/* ---------- camera: body tracking moves the arms, hand model shapes the fingers ---------- */
+function start(){ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();score=[0,0];ball=null;wait=1.5;note='آماده باش';state='play';$('menu').hidden=true}
+$('touch').onclick=start;
+cv.onpointermove=cv.onpointerdown=e=>{if(model)return;const s=F/(.05-CZ);me.tx=clamp((e.clientX-W/2)/s,-.95,.95);me.ty=clamp(CY-(e.clientY-HZ)/s,.02,.7)};
+$('cam').onclick=async()=>{
+  const btn=$('cam');if(model)return start();
+  btn.disabled=true;btn.textContent='در حال آماده‌سازی…';let stream;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480},audio:false});
+    video.srcObject=stream;await video.play();
+    const {HandLandmarker,FilesetResolver}=await import(LIB+'/vision_bundle.mjs');
+    const files=await FilesetResolver.forVisionTasks(LIB+'/wasm');
+    const make=delegate=>HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:HMODEL,delegate},runningMode:'VIDEO',numHands:1});
+    model=await make('GPU').catch(()=>make('CPU'));
+    video.style.display='block';start();
+  }catch(e){stream?.getTracks().forEach(t=>t.stop());$('msg').textContent='دوربین یا مدل بالا نیومد. لینک https رو توی Chrome یا Safari باز کن، اجازه‌ی دوربین بده و اینترنت رو چک کن.'}
+  btn.disabled=false;btn.textContent='شروع با دوربین';
+};
+requestAnimationFrame(frame);
 const VER='0.10.14';
 const LIB='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VER;
-const PMODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 const HMODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-const video=$('video'), skel=$('skel'), sg=skel.getContext('2d');
-let pose=null, handModel=null, lastVT=-1, frameNo=0, cost=30, rawHands=[];
-const G={ideal:3.5, head:.6, lost:0, body:null};
-
-/* One Euro filter: heavy smoothing when still, almost none when moving fast */
-const filters=new Map();
-function smooth(key,val,t,minCut=1.2,beta=8){
-  const f=filters.get(key);
-  if(!f || t-f.t>400){filters.set(key,{x:val,d:0,t}); return val}
-  const dt=Math.max(.001,(t-f.t)/1000), al=c=>1/(1+1/(2*Math.PI*c*dt));
-  f.d+=al(1)*((val-f.x)/dt-f.d);
-  f.x+=al(minCut+beta*Math.abs(f.d))*(val-f.x); f.t=t;
-  return f.x;
-}
-const arms={l:{hist:[],t:-1e9,upAt:-1e9}, r:{hist:[],t:-1e9,upAt:-1e9}}, fingers={l:null,r:null};
-
-/* lm: pose landmarks or null. list: hands (21 points, camera coords). t: ms */
-function onFrame(lm,list,t){
-  const vw=video.videoWidth||480, vh=video.videoHeight||640, u=Math.min(W,H);
-  const mir=p=>({x:(1-p.x)*vw, y:p.y*vh, v:p.visibility??1});
-  // body size and position, the yardstick for every movement
-  if(lm){
-    const ls=mir(lm[11]), rs=mir(lm[12]), nose=mir(lm[0]), sw=Math.hypot(ls.x-rs.x,ls.y-rs.y);
-    if(ls.v>.4 && rs.v>.4 && sw>vw*.08) G.body={t,
-      sw:smooth('sw',sw,t,.4,0), cx:smooth('cx',(ls.x+rs.x)/2,t,.6,.01), sy:smooth('sy',(ls.y+rs.y)/2,t,.6,.01),
-      nose:smooth('ny',nose.y,t,.8,.01)};
-  }
-  const body = G.body && t-G.body.t<800 ? G.body : {sw:vw*.3, cx:vw/2, sy:vh*.65, nose:vh*.42};
-
-  if(lm) readHead(lm,mir,body.sw,t);
-
-  // wrists: from the body model, or from the hand model when the body is out of view
-  const wrist={};
-  if(lm) for(const [s,i] of [['l',15],['r',16]]){const w=mir(lm[i]); if(w.v>.3 && w.y<vh*1.05 && w.y>-vh*.15) wrist[s]=w}
-  const det=list.map(h=>({h,w:mir(h[0])}));
-  if(!wrist.l && !wrist.r) for(const d of det){const s=d.w.x<body.cx?'l':'r'; wrist[s]=d.w}
-
-  // finger shapes go to the nearest wrist
-  if(det.length) for(const s of ['l','r']){
-    const w=wrist[s]; if(!w) continue;
-    let best=null, bd=body.sw*.8;
-    for(const d of det){const dist=Math.hypot(d.w.x-w.x,d.w.y-w.y); if(dist<bd){bd=dist; best=d}}
-    if(!best) continue;
-    const h=best.h, palm=Math.hypot((h[9].x-h[0].x)*vw,(h[9].y-h[0].y)*vh)||1;
-    if(h.some(p=>Math.hypot((p.x-h[0].x)*vw,(p.y-h[0].y)*vh)>palm*3)) continue;
-    // 3D finger points as the player sees them: x right, y up, z away, in palm lengths
-    const m=h.world||h.map(p=>({x:p.x*vw, y:p.y*vh, z:(p.z||0)*vw}));
-    const len=Math.hypot(m[9].x-m[0].x,m[9].y-m[0].y,m[9].z-m[0].z)||1;
-    fingers[s]={t, pts:m.map((p,j)=>({x:smooth(s+'fx'+j,-(p.x-m[0].x)/len,t,1.5,1.5),
-      y:smooth(s+'fy'+j,-(p.y-m[0].y)/len,t,1.5,1.5), z:smooth(s+'fz'+j,-(p.z-m[0].z)/len,t,1.2,1)}))};
-  }
-
-  for(const s of ['l','r']){
-    const a=arms[s], w=wrist[s];
-    if(w){
-      if(t-a.t>500) a.hist=[];
-      a.x=smooth(s+'wx',w.x,t,2,.05); a.y=smooth(s+'wy',w.y,t,2,.05); a.t=t;
-      // height and side offset in shoulder widths, and how fast they change
-      a.up=(body.sy-a.y)/body.sw; a.off=(a.x-body.cx)/body.sw;
-      const prev=[...a.hist].reverse().find(h=>t-h.t>=60), dt=prev?(t-prev.t)/1000:0;
-      a.vx=dt&&dt<.35?(a.off-prev.off)/dt:0; a.vy=dt&&dt<.35?(a.up-prev.up)/dt:0;
-      a.hist.push({t,y:a.y,up:a.up,off:a.off}); while(t-a.hist[0].t>800) a.hist.shift();
-      // wrist angle: from the finger model, or roughly from the body model
-      let ang=null; const f=fingers[s];
-      if(f && t-f.t<250){const k=f.pts[9]; ang=Math.atan2(k.y,Math.hypot(k.x,k.z))*180/Math.PI}
-      else if(lm){
-        const i=s==='l'?15:16, b=mir(lm[i]), p=mir(lm[i+2]), q=mir(lm[i+4]);
-        if(p.v>.3 && q.v>.3) ang=Math.atan2(b.y-(p.y+q.y)/2, Math.abs((p.x+q.x)/2-b.x))*180/Math.PI;
-      }
-      if(ang!=null && ang>WRIST_UP) a.upAt=t; else if(ang!=null && ang<WRIST_UP-12) a.upAt=-1e9;
-    }
-  }
-  const live=['l','r'].filter(s=>t-arms[s].t<250);
-  G.head=(body.sy-body.nose)/body.sw;   // nose height above the shoulders
-  for(const s of ['l','r']){
-    const a=arms[s];
-    if(!live.includes(s)){hands[s]=null; continue}
-    hands[s]={x:Math.max(u*.08,Math.min(W-u*.08,W/2+a.off*u*.3)),
-      y:Math.max(H*.3,Math.min(H*.84,H*.66-a.up*u*.2)),
-      pts:fingers[s] && t-fingers[s].t<600 ? fingers[s].pts : null};
-  }
-  if(S.ball||S.wait>0||!S.playing){status(''); return}
-  if(!live.length){
-    if(t-G.lost>600) status('دست‌هات رو جلوی دوربین بیار.');
-    return;
-  }
-  G.lost=t;
-  decide(t,live);
-}
-function decide(t,live){
-  if(B.state!=='held'){status(''); return}
-  const need=B.by==='lr'?['l','r']:[B.by];
-  if(!need.every(s=>live.includes(s))) return;
-  const avg=k=>need.reduce((n,s)=>n+arms[s][k],0)/need.length;
-  const vx=avg('vx'), vy=avg('vy'), speed=Math.hypot(vx,vy), head=G.head;
-  // how far the hands have travelled lately
-  let rise=0, took=.2, drop=0, side=0;
-  for(const s of need){
-    const a=arms[s];
-    for(const h of a.hist){
-      if(a.up-h.up>rise){rise=a.up-h.up; took=(t-h.t)/1000}
-      if(t-h.t<400){drop=Math.max(drop,h.up-a.up); if(Math.abs(a.off-h.off)>Math.abs(side)) side=a.off-h.off}
-    }
-  }
-
-  // hands opened: the ball is simply dropped
-  if(B.by==='lr'){
-    const sep=Math.hypot(arms.l.off-arms.r.off,arms.l.up-arms.r.up);
-    if(sep>Math.max(1.55,B.grip+.5)){letGo(vx*KX*.5, Math.min(0,vy*KX), 0); status('توپ رو ول کردی'); return}
-    B.grip=Math.min(B.grip,Math.max(.5,sep));
-  }
-  // one hand joins or leaves
-  if(B.by!=='lr' && live.length===2){
-    const o=B.by==='l'?'r':'l', X=sx(B.x,B.z), Y=sy(B.y,B.z);
-    if(Math.hypot(hands[o].x-X,hands[o].y-Y)<BR*F/Z0*1.8 && Math.hypot(arms.l.off-arms.r.off,arms.l.up-arms.r.up)<1.3){hold('lr'); return}
-  }
-  // shot, like the real thing: 1) set the ball by the forehead or higher  2) push it up.
-  // One hand: under the ball, wrist up. Two hands: ball between them.
-  const one=need.length===1;
-  const posed=one ? arms[need[0]].up>head+.1 && cocked(need[0])
-    : need.every(s=>arms[s].up>head-.1) && Math.hypot(arms.l.off-arms.r.off,arms.l.up-arms.r.up)<1.5;
-  const up=avg('up'), set=B.set;
-  if(posed && speed<1.6){        // holding still in the pose
-    if(!set.since) set.since=t;
-    set.base=up; set.seen=t;
-    if(t-set.since>=SET_TIME) set.ready=t;
-  } else if(!set.ready) set.since=0;
-  if(set.ready){
-    const push=up-set.base, took=Math.max(.1,(t-set.seen)/1000);
-    if(push>PUSH && took<.45){
-      const v=push/took, ratio=1+(v/G.ideal-1)*.3;
-      G.ideal=Math.max(1.2,Math.min(6,G.ideal*.7+v*.3));
-      shootFrom(ratio, Math.max(-1,Math.min(1,side/Math.max(push,.5)*1.3))); return;
-    }
-    if(up<set.base-.35 || t-set.seen>600) set.since=set.ready=0;   // pose dropped
-  }
-  if(vy<-1.3 && drop>.25 && -vy>Math.abs(vx)){strike(B.by,vx,vy); return}
-  status(set.ready?'حالا پرت کن!':posed?'نگه دار…':B.by!=='lr'&&isUp(B.by)&&!cocked(B.by)?'مچت رو بیار بالا':'دریبل کن، یا برای شوت توپ رو کنار پیشونی نگه دار');
-}
-function shootFrom(ratio,aim){
-  S.from=nearToWorld(B.x,B.y,B.z);
-  for(const s of B.by==='lr'?['l','r']:[B.by]) kick(s,0,.9,.9);   // follow through
-  B.state='none'; for(const s of ['l','r']) arms[s].hist=[];
-  shoot(ratio,aim); status('');
-}
-function drawSkeleton(lm,list){
-  if(skel.width!==video.videoWidth){skel.width=video.videoWidth; skel.height=video.videoHeight;
-    $('cam').style.aspectRatio=video.videoWidth+'/'+video.videoHeight}
-  sg.clearRect(0,0,skel.width,skel.height);
-  const W_=skel.width, H_=skel.height, lw=Math.max(3,W_/110);
-  const poly=(q,ids)=>{sg.beginPath(); ids.forEach((i,k)=>k?sg.lineTo(q[i].x*W_,q[i].y*H_):sg.moveTo(q[i].x*W_,q[i].y*H_)); sg.stroke()};
-  sg.lineWidth=lw; sg.strokeStyle='#3df0ff';
-  if(lm) for(const ids of [[15,13,11,12,14,16]]) poly(lm,ids);
-  sg.strokeStyle='#ffe14a';
-  for(const h of list) for(const ids of [[0,1,2,3,4],[0,5,6,7,8],[0,9,10,11,12],[0,13,14,15,16],[0,17,18,19,20]]) poly(h,ids);
-}
-function track(now){
-  if(!pose || video.readyState<2 || video.currentTime===lastVT) return;
-  lastVT=video.currentTime;
-  try{
-    const lm=pose.detectForVideo(video,now).landmarks[0]||null;
-    // fingers are only decoration, so they run less often, rarer still on slow phones
-    let fresh=[];
-    if(handModel && frameNo++%(cost>60?4:2)===0){
-      const a=performance.now(); const res=handModel.detectForVideo(video,now);
-      fresh=rawHands=res.landmarks.map((h,i)=>(h.world=res.worldLandmarks?.[i], h));
-      cost=cost*.7+(performance.now()-a)*.3;
-    }
-    drawSkeleton(lm,rawHands); onFrame(lm,fresh,now);
-  }catch(e){status('خطای تشخیص: '+e.message)}
-}
-async function loadModels(){
-  const {PoseLandmarker,HandLandmarker,FilesetResolver}=await import(LIB+'/vision_bundle.mjs');
-  const files=await FilesetResolver.forVisionTasks(LIB+'/wasm');
-  const build=(Type,path,extra)=>{
-    const make=delegate=>Type.createFromOptions(files,{baseOptions:{modelAssetPath:path,delegate},runningMode:'VIDEO',...extra});
-    return make('GPU').catch(()=>make('CPU'));
-  };
-  handModel=await build(HandLandmarker,HMODEL,{numHands:2}).catch(()=>null);
-  return build(PoseLandmarker,PMODEL,{numPoses:1,minPoseDetectionConfidence:.4,minPosePresenceConfidence:.4,minTrackingConfidence:.4});
-}
-async function startCamera(){
-  const btn=$('btnCam'), err=$('err'); err.textContent=''; btn.disabled=true;
-  ac=ac||new (window.AudioContext||window.webkitAudioContext)();
-  let stream=null, stage='cam';
-  try{
-    if(!navigator.mediaDevices?.getUserMedia) throw new Error('insecure');
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:false});
-    video.srcObject=stream; await video.play();
-    stage='model'; btn.textContent='در حال بارگذاری مدل…';
-    pose=pose||await loadModels(); ac.resume();
-    $('cam').hidden=false; S.mode='cam'; startRound();
-    navigator.wakeLock?.request('screen').catch(()=>{});
-  }catch(e){
-    stream?.getTracks().forEach(t=>t.stop());
-    err.textContent = stage==='model'
-      ? 'مدل تشخیص دانلود نشد. اینترنت یا VPN رو بررسی کن. ('+e.message+')'
-      : 'دوربین باز نشد. صفحه باید با لینک https توی Chrome یا Safari باز شه و اجازه‌ی دوربین بدی. ('+e.message+')';
-  }
-  btn.disabled=false; btn.textContent='شروع با دوربین';
-}
-
-/* ---------- touch ---------- */
-let down=null;
-cv.addEventListener('pointerdown',e=>{if(S.mode==='touch') down={x:e.clientX,y:e.clientY,t:performance.now()}});
-cv.addEventListener('pointerup',e=>{
-  if(!down) return;
-  const dy=down.y-e.clientY, dt=Math.max(60,performance.now()-down.t);
-  if(dy>40) shoot(dy/H/(dt/1000)/1.4, (e.clientX-down.x)/dy*2);
-  down=null;
-});
-
-$('btnCam').onclick=startCamera;
-$('btnTouch').onclick=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)(); S.mode="touch"; hands.l=hands.r=null; startRound(); toast('انگشتت رو بکش بالا')};
-$('btnAgain').onclick=startRound;
-placeSpot(); hud(); requestAnimationFrame(frame);
 </script>
 </body>
 </html>
