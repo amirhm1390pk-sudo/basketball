@@ -18,9 +18,16 @@ video{position:fixed;left:8px;bottom:8px;width:96px;border:4px solid #ff3b30;bor
 <div id="menu"><h1 id="title">پینگ پنگ سه‌بعدی</h1>
 <p id="msg">گوشی رو ثابت بذار و طوری وایسا که شونه‌ها و هر دو دستت دیده بشن. دست راستت رو مثل گرفتن دسته مشت کن و آرنج رو خم، کنار بدن نگه دار.</p>
 <select id="lv"><option value="0">حریف آسون</option><option value="1" selected>حریف معمولی</option><option value="2">حریف سخت</option></select>
-<button id="cam">شروع با دوربین</button><button id="touch">بازی با لمس</button></div>
+<button id="cam" disabled>شروع با دوربین</button><button id="touch" disabled>بازی با لمس</button><div id="err">در حال بارگذاری…</div></div>
+<script>
+addEventListener('error',e=>{const x=document.getElementById('err');x.textContent='خطا: '+e.message;document.getElementById('menu').hidden=false});
+addEventListener('unhandledrejection',e=>{document.getElementById('err').textContent='خطا: '+(e.reason?.message||e.reason)});
+</script>
 <script type="module">
-import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+let T;
+for(const url of ['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js'])
+  try{T=await import(url);break}catch(e){}
+if(!T){document.getElementById('msg').textContent='کتابخونه‌ی سه‌بعدی دانلود نشد. اینترنت یا VPN رو چک کن و صفحه رو دوباره باز کن.';throw new Error('three')}
 const $=id=>document.getElementById(id), V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rnd=(a,b)=>a+Math.random()*(b-a);
 const LEN=2.74, HW=.76, NET=-LEN/2;
@@ -124,7 +131,7 @@ function myHit(){
 function update(dt){
   const lv=+$('lv').value, goal=ball&&!ball.toMe?ball.e.x:0, step=[.7,1.05,1.5][lv]*dt;
   if(state!=='play')return;
-  if(model&&lost>.4){note='دست راستت دیده نمی‌شه، بازی متوقفه';return}
+  if(body&&lost>.4){note='دست راستت دیده نمی‌شه، بازی متوقفه';return}
   foe.position.x+=clamp(goal-foe.position.x,-step,step);
   if(!ball){if((wait-=dt)<0){note='';foeHit(V(foe.position.x,.3,-LEN))}return}
   const q=ball, before=q.pos.z-blade.z;q.t+=dt/(q.d*.5);
@@ -188,4 +195,5 @@ $('cam').onclick=async()=>{
   }catch(e){stream?.getTracks().forEach(t=>t.stop());$('msg').textContent='دوربین یا مدل بالا نیومد. اجازه‌ی دوربین و اینترنت رو چک کن. '+e.message}
   b.disabled=false;b.textContent='شروع با دوربین'};
 requestAnimationFrame(frame);
+$('cam').disabled=$('touch').disabled=false;$('err').textContent='';
 </script></body></html>
