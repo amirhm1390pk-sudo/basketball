@@ -10,7 +10,7 @@ canvas{display:block;touch-action:none}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0d2236e0;text-align:center;padding:20px}
 button,select{font:inherit;font-size:18px;border:0;border-radius:10px;padding:12px;width:240px}
 button{background:#ffd60a;color:#102030}
-video{position:fixed;left:8px;bottom:8px;width:120px;border:4px solid #ff3b30;border-radius:8px;transform:scaleX(-1);display:none}
+video{position:fixed;left:8px;bottom:8px;width:150px;border:4px solid #ff3b30;border-radius:8px;transform:scaleX(-1);display:none}
 [hidden]{display:none!important}
 </style></head><body>
 <video id="v" playsinline muted></video>
@@ -88,7 +88,7 @@ function hand(side){
 const right=hand(1), left=hand(-1), bat=paddle('#c4121a'), SC=1.35;
 let blade=V(), normal=V(0,0,-1), vel=V();
 function pose3(h,dt){
-  const k=Math.min(1,dt*18);const goal=h.tpos.clone();if(h.v)goal.addScaledVector(h.v,Math.min((performance.now()-h.at)/1000,.08)*.7);
+  const k=Math.min(1,dt*30);const goal=h.tpos.clone();if(h.v)goal.addScaledVector(h.v,Math.min((performance.now()-h.at)/1000,.08)*.7);
   h.pos.lerp(goal,Math.min(1,dt*(20+h.pos.distanceTo(goal)*40)));
   h.pts.forEach((p,i)=>p.lerp(h.goal[i],k));
   const palm=V();for(const i of [0,5,9,13,17])palm.addScaledVector(h.pts[i],.2);
@@ -151,75 +151,64 @@ const VER='0.10.14', LIB='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'
 const video=$('v'), crop=document.createElement('canvas'), cg=crop.getContext('2d');crop.width=crop.height=256;
 /* runs inside a Web Worker so drawing never waits for detection */
 async function detector(LIB,M){
-  const {PoseLandmarker,HandLandmarker,FilesetResolver}=await import(LIB+'/vision_bundle.mjs');
+  const {HandLandmarker,FilesetResolver}=await import(LIB+'/vision_bundle.mjs');
   const files=await FilesetResolver.forVisionTasks(LIB+'/wasm');
-  const make=(K,path,o)=>{const f=delegate=>K.createFromOptions(files,{baseOptions:{modelAssetPath:M+path,delegate},...o});return f('GPU').catch(()=>f('CPU'))};
-  const H='hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-  const hands=await make(HandLandmarker,H,{runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.3,minHandPresenceConfidence:.3,minTrackingConfidence:.3});
-  const zoom=await make(HandLandmarker,H,{runningMode:'IMAGE',numHands:1,minHandDetectionConfidence:.2,minHandPresenceConfidence:.2});
-  const body=await make(PoseLandmarker,'pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',{runningMode:'VIDEO',numPoses:1});
-  const crop=new OffscreenCanvas(256,256), cg=crop.getContext('2d');
-  let res={landmarks:[],worldLandmarks:[]}, n=0;
-  return (img,t,at)=>{
-    if(n++%4===0){const r=body.detectForVideo(img,t);res={landmarks:r.landmarks,worldLandmarks:r.worldLandmarks}}
-    const h=hands.detectForVideo(img,t);let zw=null;
-    if(at&&n%2){cg.fillRect(0,0,256,256);cg.drawImage(img,at[0]-at[2]/2,at[1]-at[2]/2,at[2],at[2],0,0,256,256);zw=zoom.detect(crop).worldLandmarks[0]}
-    return {res,found:{landmarks:h.landmarks,worldLandmarks:h.worldLandmarks},zw}};
+  const f=delegate=>HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:M+'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.3,minHandPresenceConfidence:.3,minTrackingConfidence:.3});
+  const hands=await f('GPU').catch(()=>f('CPU'));
+  return (img,t)=>{const h=hands.detectForVideo(img,t);return {landmarks:h.landmarks,worldLandmarks:h.worldLandmarks}};
 }
 async function startDetector(){
   try{
     const src=`let run;onmessage=async({data:d})=>{try{
       if(d.init){run=await (${detector})(d.LIB,d.M);postMessage({ready:1});return}
-      const out=run(d.img,d.t,d.at);d.img.close();postMessage(out)}catch(e){d.img?.close();postMessage({error:e.message})}}`;
+      const out=run(d.img,d.t);d.img.close();postMessage(out)}catch(e){d.img?.close();postMessage({error:e.message})}}`;
     const w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
     const ask=(msg,tr)=>new Promise((ok,no)=>{w.onmessage=e=>e.data.error?no(new Error(e.data.error)):ok(e.data);w.onerror=e=>no(new Error(e.message));w.postMessage(msg,tr||[])});
     await ask({init:1,LIB,M});
-    return async(t,at)=>{const img=await createImageBitmap(video);return ask({img,t,at},[img])};
-  }catch(e){console.warn('worker failed',e);const run=await detector(LIB,M);const f=async(t,at)=>run(video,t,at);f.slow=true;return f}
+    return async t=>{const img=await createImageBitmap(video);return ask({img,t},[img])};
+  }catch(e){console.warn('worker failed',e);const run=await detector(LIB,M);const f=async t=>run(video,t);f.slow=true;return f}
 }
 let body=null, busy=false, zoomAt=null, vt=-1;
 const skel=document.createElement('canvas'), sg=skel.getContext('2d');document.body.append(skel);
-skel.style.cssText='position:fixed;left:12px;bottom:12px;width:120px;pointer-events:none;transform:scaleX(-1)';
+skel.style.cssText='position:fixed;left:12px;bottom:12px;width:150px;pointer-events:none;transform:scaleX(-1)';
 function fingers(h,w){const mid=w[9];w.forEach((p,i)=>h.goal[i].set(-(p.x-mid.x),-(p.y-mid.y),p.z-mid.z))}
 let seen='';
-function see({res,found,zw},now){
-  const vw=video.videoWidth, vh=video.videoHeight, l=res.landmarks[0];
-  zoomAt=null;
-  const list=found.landmarks.map((p,i)=>({p,w:found.worldLandmarks[i]}));
-  const px=p=>[p.x*vw,p.y*vh], dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-  let sw=vw*.35, cx=vw/2, sy=vh*.55;
-  if(l&&l[11].visibility>.4&&l[12].visibility>.4){const a=px(l[11]),b=px(l[12]);if(dist(a,b)>vw*.08){sw=dist(a,b);cx=(a[0]+b[0])/2;sy=(a[1]+b[1])/2}}
+const LINKS=BONES.slice(0,21);
+function see(found,now){
+  const vw=video.videoWidth, vh=video.videoHeight;
+  const list=found.landmarks.map((p,i)=>({p,w:found.worldLandmarks[i],x:p[9].x,y:p[9].y}));
   if(skel.width!==vw){skel.width=vw;skel.height=vh}
   sg.clearRect(0,0,vw,vh);seen='';
-  const used=new Set();
-  for(const [h,wr,sh] of [[right,16,12],[left,15,11]]){
-    let at=l&&l[wr].visibility>.3&&l[wr].y<1.05?px(l[wr]):null, m=null, best=at?sw*.9:1e9;
-    for(const d of list){if(used.has(d))continue;const q=px(d.p[0]);
-      // without a wrist from the body: the hand on the image's left is the player's right
-      const r=at?dist(at,q):(list.length>1?(h===right?q[0]:vw-q[0]):((q[0]<cx)===(h===right)?0:1e10));
-      if(r<best){best=r;m=d}}
-    if(m){used.add(m);at=px(m.p[9])}
-    if(!at)continue;
-    let w=m?.w;
-    if(!w&&h===right){zoomAt=[at[0],at[1],Math.max(sw*1.1,120)];w=zw}
-    if(w)fingers(h,w);
-    const reach=l?res.worldLandmarks[0][sh].z-res.worldLandmarks[0][wr].z:0;
-    if(h===right){lost=0;zero=zero||{n:0,sz:0,reach,nx:normal.x,ny:normal.y};
-      if(zero.n<20){zero.n++;zero.reach+=(reach-zero.reach)/zero.n;if(m)zero.sz+=(dist(px(m.p[0]),px(m.p[9]))-zero.sz)/zero.n;zero.nx+=(normal.x-zero.nx)/zero.n;zero.ny+=(normal.y-zero.ny)/zero.n}}
-    const fwd=l?reach-(zero?.reach||0):(m&&zero?.sz&&h===right?(dist(px(m.p[0]),px(m.p[9]))/zero.sz-1)*.3:0);
+  /* keep each hand's identity by where it was last; new hands go by screen side (image left = your right) */
+  const pairs=[];
+  for(const h of [right,left])for(const d of list){
+    const recent=h.img&&now-h.at<700, side=h===right?d.x:1-d.x;
+    pairs.push({h,d,cost:recent?Math.hypot(d.x-h.img[0],d.y-h.img[1]):.5+side})}
+  pairs.sort((a,b)=>a.cost-b.cost);
+  const done=new Set();
+  for(const {h,d} of pairs){
+    if(done.has(h)||done.has(d))continue;done.add(h);done.add(d);
+    fingers(h,d.w);
+    const q=i=>[d.p[i].x*vw,d.p[i].y*vh], dist=(i,j)=>Math.hypot(q(i)[0]-q(j)[0],q(i)[1]-q(j)[1]);
+    const size=Math.max(dist(0,9),dist(5,17)*1.25);
+    h.ref=h.ref||size;
+    if(h===right){lost=0;zero=zero||{n:0,nx:normal.x,ny:normal.y};
+      if(zero.n<20){zero.n++;h.ref+=(size-h.ref)/zero.n;zero.nx+=(normal.x-zero.nx)/zero.n;zero.ny+=(normal.y-zero.ny)/zero.n}}
     const old=h.tpos.clone(), gap=(now-(h.at||0))/1000;
-    h.tpos.set(clamp(-(at[0]-cx)/sw*.65,-.85,.85),clamp(.28+(sy-at[1])/sw*.4,-.05,.8),clamp(.3-fwd*4,NET+.12,.5));
-    h.v=gap<.25?h.tpos.clone().sub(old).divideScalar(Math.max(gap,.03)).clampLength(0,3):V();h.at=now;
+    h.tpos.set(clamp(-(d.x-.5)*2,-.85,.85),clamp(.28+(.55-d.y)*1.2,-.05,.8),clamp(.3-(size/h.ref-1)*1.2,NET+.12,.5));
+    h.v=gap<.25?h.tpos.clone().sub(old).divideScalar(Math.max(gap,.03)).clampLength(0,3):V();
+    h.at=now;h.img=[d.x,d.y];
     seen+=h===right?' راست ✓':' چپ ✓';
-    sg.fillStyle=h===right?'#ff3b30':'#ffd60a';
-    for(const p of m?m.p:[{x:at[0]/vw,y:at[1]/vh}]){sg.beginPath();sg.arc(p.x*vw,p.y*vh,vw/60,0,7);sg.fill()}
+    sg.strokeStyle=sg.fillStyle=h===right?'#ff3b30':'#ffd60a';sg.lineWidth=vw/90;
+    for(const [a,b] of LINKS){sg.beginPath();sg.moveTo(...q(a));sg.lineTo(...q(b));sg.stroke()}
+    for(let i=0;i<21;i++){sg.beginPath();sg.arc(...q(i),vw/70,0,7);sg.fill()}
   }}
 
 let last=performance.now();
 function frame(now){
   const dt=clamp((now-last)/1000,.001,.05);last=now;
   if(body){lost+=dt;if(video.readyState>1&&video.currentTime!==vt){if(!busy){busy=true;vt=video.currentTime;
-      body(now,zoomAt).then(out=>see(out,performance.now())).catch(e=>{note='خطای تشخیص: '+e.message}).finally(()=>busy=false)}}video.style.borderColor=lost<.15?'#3ddc68':'#ff3b30'}
+      body(now).then(out=>see(out,performance.now())).catch(e=>{note='خطای تشخیص: '+e.message}).finally(()=>busy=false)}}video.style.borderColor=lost<.15?'#3ddc68':'#ff3b30'}
   const w=pose3(right,dt);pose3(left,dt);placeBat(w,dt);update(dt);
   const atNet=blade.z<NET+.15;tape.material.color.set(atNet?'#ffd60a':'#fff');shake=Math.max(0,shake-dt);net.position.z=NET+Math.sin(now/25)*shake*.04;
   ballM.visible=!!ball;if(ball){ballM.position.copy(ball.pos)}
@@ -227,13 +216,13 @@ function frame(now){
   foe.position.z=-LEN-.4;fbat.position.set(foe.position.x+.42,.22,-LEN-.2);
   $('score').textContent=state==='play'?'تو '+score[0]+'  |  حریف '+score[1]:'';$('note').textContent=note||(atNet?'دسته به تور رسید':body?'دست‌ها:'+(seen||' دیده نمی‌شن')+(body.slow?' (حالت کند)':''):'');
   R.render(S,C);requestAnimationFrame(frame)}
-function start(){ac=ac||new AudioContext();ac.resume();score=[0,0];ball=null;zero=null;lost=0;wait=2.5;note='آماده باش، دستت رو کنار بدن نگه دار';state='play';$('menu').hidden=true}
+function start(){ac=ac||new AudioContext();ac.resume();score=[0,0];ball=null;zero=null;right.ref=left.ref=0;lost=0;wait=2.5;note='آماده باش، دستت رو کنار بدن نگه دار';state='play';$('menu').hidden=true}
 $('touch').onclick=start;
 R.domElement.onpointermove=R.domElement.onpointerdown=e=>{if(!body)right.tpos.set((e.clientX/innerWidth-.5)*1.6,clamp((1-e.clientY/innerHeight)*1.1-.2,-.05,.75),.3)};
 $('cam').onclick=async()=>{
   const b=$('cam');if(body)return start();b.disabled=true;b.textContent='در حال آماده‌سازی…';let stream;
   try{
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:false});
     video.srcObject=stream;await video.play();
     body=await startDetector();
     video.style.display='block';start();
