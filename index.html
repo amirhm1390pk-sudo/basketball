@@ -88,8 +88,8 @@ function hand(side){
 const right=hand(1), left=hand(-1), bat=paddle('#c4121a'), SC=1.35;
 let blade=V(), normal=V(0,0,-1), vel=V();
 function pose3(h,dt){
-  const k=Math.min(1,dt*30);const goal=h.tpos.clone();if(h.v)goal.addScaledVector(h.v,Math.min((performance.now()-h.at)/1000,.08)*.7);
-  h.pos.lerp(goal,Math.min(1,dt*(20+h.pos.distanceTo(goal)*40)));
+  const k=Math.min(1,dt*30);const goal=h.tpos.clone();if(h.v)goal.addScaledVector(h.v,Math.min((performance.now()-h.at)/1000+(h.lag||0),.16)*.85);
+  h.pos.lerp(goal,Math.min(1,dt*(35+h.pos.distanceTo(goal)*80)));
   h.pts.forEach((p,i)=>p.lerp(h.goal[i],k));
   const palm=V();for(const i of [0,5,9,13,17])palm.addScaledVector(h.pts[i],.2);
   const w=h.pts.map(p=>p.clone().sub(palm).multiplyScalar(SC).add(h.pos));
@@ -98,11 +98,12 @@ function pose3(h,dt){
   limb(h.arm,w[0],V(h.side*.4+h.pos.x*.4,h.pos.y-.35,Math.max(h.pos.z+.45,.7)),.032);
   return w}
 function placeBat(w,dt){
-  const up=w[5].clone().sub(w[17]).normalize(), f=w[9].clone().sub(w[0]).normalize();
-  const n=V().crossVectors(up,f).normalize();up.addScaledVector(f,.9).normalize();
-  const x=V().crossVectors(up,n);
+  const palm=V();for(const k of [0,5,9,13,17])palm.addScaledVector(w[k],.2);
+  const up=w[9].clone().sub(w[0]).normalize(), across=w[5].clone().sub(w[17]);
+  const x=across.addScaledVector(up,-across.dot(up)).normalize(), n=V().crossVectors(x,up);
+  if(n.z<0){n.negate();x.negate()}
   bat.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,up,n));
-  bat.position.set(0,0,0);for(const i of [6,10,14,17,0])bat.position.addScaledVector(w[i],.2);
+  bat.position.copy(palm).addScaledVector(up,-.09).addScaledVector(n,.035);
   const b=bat.position.clone().addScaledVector(up,.16);
   const push=Math.max(0,NET+.04-b.z);b.z+=push;bat.position.z+=push;right.g.position.z=push;
   vel.lerp(b.clone().sub(blade).divideScalar(dt),.35);blade.copy(b);
@@ -165,7 +166,7 @@ async function startDetector(){
     const w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
     const ask=(msg,tr)=>new Promise((ok,no)=>{w.onmessage=e=>e.data.error?no(new Error(e.data.error)):ok(e.data);w.onerror=e=>no(new Error(e.message));w.postMessage(msg,tr||[])});
     await ask({init:1,LIB,M});
-    return async t=>{const img=await createImageBitmap(video);return ask({img,t},[img])};
+    return async t=>{const img=await createImageBitmap(video,{resizeWidth:360,resizeQuality:'low'});return ask({img,t},[img])};
   }catch(e){console.warn('worker failed',e);const run=await detector(LIB,M);const f=async t=>run(video,t);f.slow=true;return f}
 }
 let body=null, busy=false, zoomAt=null, vt=-1;
@@ -174,6 +175,7 @@ skel.style.cssText='position:fixed;left:12px;bottom:12px;width:150px;pointer-eve
 function fingers(h,w){const mid=w[9];w.forEach((p,i)=>h.goal[i].set(-(p.x-mid.x),-(p.y-mid.y),p.z-mid.z))}
 let seen='';
 const LINKS=BONES.slice(0,21);
+let shotLag=0;
 function see(found,now){
   const vw=video.videoWidth, vh=video.videoHeight;
   const list=found.landmarks.map((p,i)=>({p,w:found.worldLandmarks[i],x:p[9].x,y:p[9].y}));
@@ -195,8 +197,8 @@ function see(found,now){
     if(h===right){lost=0;zero=zero||{n:0,nx:normal.x,ny:normal.y};
       if(zero.n<20){zero.n++;h.ref+=(size-h.ref)/zero.n;zero.nx+=(normal.x-zero.nx)/zero.n;zero.ny+=(normal.y-zero.ny)/zero.n}}
     const old=h.tpos.clone(), gap=(now-(h.at||0))/1000;
-    h.tpos.set(clamp(-(d.x-.5)*2,-.85,.85),clamp(.28+(.55-d.y)*1.2,-.05,.8),clamp(.3-(size/h.ref-1)*1.2,NET+.12,.5));
-    h.v=gap<.25?h.tpos.clone().sub(old).divideScalar(Math.max(gap,.03)).clampLength(0,3):V();
+    h.tpos.set(clamp(-(d.x-.5)*1.7,-.6,.6),clamp(.28+(.55-d.y)*1.2,-.05,.8),clamp(.3-(size/h.ref-1)*1.2,NET+.12,.5));
+    const v=gap<.3?h.tpos.clone().sub(old).divideScalar(Math.max(gap,.03)).clampLength(0,3):V();h.v=h.v?h.v.lerp(v,.65):v;h.lag=Math.min(shotLag,.12);
     h.at=now;h.img=[d.x,d.y];
     seen+=h===right?' راست ✓':' چپ ✓';
     sg.strokeStyle=sg.fillStyle=h===right?'#ff3b30':'#ffd60a';sg.lineWidth=vw/90;
@@ -208,7 +210,7 @@ let last=performance.now();
 function frame(now){
   const dt=clamp((now-last)/1000,.001,.05);last=now;
   if(body){lost+=dt;if(video.readyState>1&&video.currentTime!==vt){if(!busy){busy=true;vt=video.currentTime;
-      body(now).then(out=>see(out,performance.now())).catch(e=>{note='خطای تشخیص: '+e.message}).finally(()=>busy=false)}}video.style.borderColor=lost<.15?'#3ddc68':'#ff3b30'}
+      body(now).then(out=>{shotLag=(performance.now()-now)/1000;see(out,performance.now())}).catch(e=>{note='خطای تشخیص: '+e.message}).finally(()=>busy=false)}}video.style.borderColor=lost<.15?'#3ddc68':'#ff3b30'}
   const w=pose3(right,dt);pose3(left,dt);placeBat(w,dt);update(dt);
   const atNet=blade.z<NET+.15;tape.material.color.set(atNet?'#ffd60a':'#fff');shake=Math.max(0,shake-dt);net.position.z=NET+Math.sin(now/25)*shake*.04;
   ballM.visible=!!ball;if(ball){ballM.position.copy(ball.pos)}
