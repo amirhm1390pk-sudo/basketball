@@ -15,6 +15,9 @@ video{position:fixed;bottom:10px;left:10px;width:120px;transform:scaleX(-1);bord
 <div class="row" id="chars"><button data-c="mamad">ممد</button><button data-c="amir">امیر</button><button data-c="king">کینگ</button></div>
 <div class="row"><button id="make" disabled>ساخت روم</button></div>
 <div class="row"><input id="code" placeholder="کد روم" inputmode="numeric" maxlength="5"><button id="join" disabled>ورود</button></div>
+<p>برای تنها رفتن، طرف مقابل رو انتخاب کن</p>
+<div class="row" id="partner"><button data-c="mamad">ممد</button><button data-c="amir">امیر</button><button data-c="king">کینگ</button></div>
+<div class="row"><button id="solo" disabled>تنهایی برو سر قرار</button></div>
 <p id="msg">دوربین فقط روی گوشی خودت پردازش می‌شه و تصویرش فرستاده نمی‌شه.</p></div>
 <div id="hud"></div><video id="cam" playsinline muted></video>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -100,6 +103,12 @@ peer?.destroy();peer=new Peer(host?'sargharar-'+code:undefined);
 peer.on('error',()=>{say('وصل نشد. کد رو بررسی کن یا دوباره امتحان کن.');$('#make').disabled=$('#join').disabled=false});
 peer.on('open',()=>{if(host){say('کد روم: '+code+' (بده به طرف مقابل و منتظر بمون)');peer.on('connection',c=>{if(conn?.open)return c.close();link(c)})}else{say('در حال ورود…');link(peer.connect('sargharar-'+code))}})}
 $('#chars').onclick=e=>{const c=e.target.dataset.c;if(!c)return;me=c;for(const b of $('#chars').children)b.classList.toggle('on',b===e.target);$('#make').disabled=$('#join').disabled=false};
+let mate,solo=false;
+const ready=()=>$('#solo').disabled=!(me&&mate);
+$('#chars').addEventListener('click',ready);
+$('#partner').onclick=e=>{const c=e.target.dataset.c;if(!c)return;mate=c;for(const b of $('#partner').children)b.classList.toggle('on',b===e.target);ready()};
+$('#solo').onclick=async()=>{$('#solo').disabled=true;try{if(!face)await initCam()}catch(e){ready();return say('دوربین یا ردیاب باز نشد: اجازه دوربین و اینترنت رو بررسی کن.')}
+peer?.destroy();conn=null;solo=started=true;loadChar(mate);$('#menu').style.display='none';$('#hud').textContent='لب‌ها رو غنچه کن تا بوس بفرستی. گل رو با انگشت شست و اشاره بردار.'};
 $('#make').onclick=()=>go(true);$('#join').onclick=()=>go(false);
 
 let sent=0,smileT=0;
@@ -111,12 +120,12 @@ state.rose=hold?hold.toArray():null;
 if(hold){rose.position.copy(hold);rose.rotation.z=0}else if(other.rose){rose.position.set(-other.rose[0],other.rose[1],-other.rose[2]);rose.rotation.z=0}
 mine.forEach((g,i)=>drawHand(g,state.hands[i],1));
 if(started){theirs.forEach((g,i)=>drawHand(g,other.hands[i],-1));body.visible=true;
-if(t-sent>60&&conn.open){conn.send({...state,char:me});sent=t}
+if(!solo&&t-sent>60&&conn.open){conn.send({...state,char:me});sent=t}
 const kiss=state.kiss||other.kiss;if(kiss&&!wasKiss&&t-kissT>2500)kissT=t;wasKiss=kiss;
 if((state.smile||other.smile)&&t-smileT>900){smileT=t;emoji('😊',state.smile?V(0,1.1,.4):V(0,1.6,-.8))}}
 const k=t-kissT<2000&&kissT?Math.sin((t-kissT)/2000*Math.PI):0;
 if(k>.5&&n%6===0)emoji('❤️',V(0,1.25,-.15));
-const h=other.head;body.rotation.set(h[0]+k*.25,-h[1],h[2]);body.position.z=-1.05+k*.6;
+const h=solo?[Math.sin(t/1300)*.04,Math.sin(t/2100)*.12,Math.sin(t/1700)*.05]:other.head;body.rotation.set(h[0]+k*.25,-h[1],h[2]);body.position.z=-1.05+k*.6;
 C.position.set(state.head[1]*.15,1.42,1.3-k*.55);C.lookAt(0,1.2,-.9);
 for(let i=floats.length;i--;){const s=floats[i];s.position.y+=.005;if(s.position.y>2.2){S.remove(s);floats.splice(i,1)}}
 R.render(S,C)});
