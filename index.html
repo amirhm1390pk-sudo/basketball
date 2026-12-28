@@ -16,7 +16,7 @@ video{position:fixed;left:8px;bottom:8px;width:130px;border:3px solid #fff;borde
 <video id="v" playsinline muted></video>
 <div id="hud"><div id="score"></div><div id="note"></div></div>
 <div id="menu"><h1>والیبال آنلاین</h1>
-<p>ساعد: دو دست پایین. پنجه: دو دست بالای سر. آبشار: دست بالا و سریع بکوب پایین. دفاع: دو دست بالا جلوی تور. بازیکن خودش زیر توپ می‌ره.</p>
+<p>شونه‌هات توی تصویر باشه. ساعد: دو دست رو پایین به هم بچسبون و بیار بالا. پنجه: دو دست بالای سر و هل بده بالا. آبشار: دست بالا و سریع بکوب پایین. دفاع: دو دست بالا. بازیکن خودش زیر توپ می‌ره.</p>
 <button id="host">ساخت اتاق</button><input id="code" inputmode="numeric" placeholder="کد اتاق"><button id="join">ورود با کد</button><button id="solo">تمرین تکی</button><div id="msg"></div></div>
 <script type="module">
 let T;
@@ -66,11 +66,13 @@ const foe=new T.Group();S.add(foe);foe.position.z=-4;
 mesh(new T.CapsuleGeometry(.28,.6,4,12),'#2456c9',0,1.15,0,foe);mesh(ballGeo(.2),'#e8b894',0,1.95,0,foe);
 for(const s of [-1,1])mesh(new T.CapsuleGeometry(.11,.65,4,8),'#1b2430',s*.17,.42,0,foe);
 function drawHand(h,o,dir,dt){
-  const k=Math.min(1,dt*35);h.pos.lerp(h.tpos,k);h.pts.forEach((p,i)=>p.lerp(h.goal[i],k));
-  const w=h.pts.map(p=>V(p.x*dir,p.y,p.z*dir).multiplyScalar(1.7).add(V(o.x+h.pos.x*dir,h.pos.y,o.z-.3*dir)));
+  const k=Math.min(1,dt*40);h.pos.lerp(h.tpos,k);h.pts.forEach((p,i)=>p.lerp(h.goal[i],k));
+  const w=h.pts.map(p=>V(p.x*dir,p.y,p.z*dir).multiplyScalar(1.6).add(V(o.x+h.pos.x*dir,h.pos.y,o.z-.3*dir)));
   BONES.forEach(([a,b],i)=>limb(h.bones[i],w[a],w[b],.022));
   w.forEach((p,i)=>{h.joints[i].position.copy(p);h.joints[i].scale.setScalar(.025)});
-  limb(h.arm,w[0],V(o.x+h.side*.28*dir,1.45,o.z+.15*dir),.045)}
+  const sh=V(o.x+h.side*.27*dir,1.62,o.z+.1*dir);
+  const elbow=h.elbow?V(o.x+h.elbow.x*dir,h.elbow.y,o.z-.05*dir):sh.clone().lerp(w[0],.5).add(V(h.side*.12*dir,-.15,0));
+  limb(h.up,sh,elbow,.06);limb(h.arm,elbow,w[0],.045)}
 
 /* game: I am always on z>0, the other player's data is mirrored */
 const G=6, me=V(0,0,5), b={p:V(0,-5,0),v:V(),mode:'off',touch:0,last:0,spike:false,net:false};
@@ -87,8 +89,15 @@ function launch(to,time,d){
   b.net=false;Object.assign(b,d);beep(d.spike?300:600);
   send({hit:[b.p.toArray(),b.v.toArray()],touch:b.touch,spike:b.spike})}
 function strike(h,other){
-  const serving=b.mode==='serve', high=h.pos.y>2.15&&other.pos.y>2.15, low=h.pos.y<1.75&&other.pos.y<1.75;
-  const spike=!serving&&h.pos.y>2.15&&h.vel.y<-1.6, n=serving?1:b.last===1?b.touch+1:1;
+  const now=performance.now(), seen=x=>!detect||now-(x.at||0)<300;
+  if(!seen(h))return;
+  const serving=b.mode==='serve', two=seen(other);
+  const high=two&&h.pos.y>2.1&&other.pos.y>2.1&&Math.max(h.vel.y,other.vel.y)>.5;
+  const low=two&&h.pos.y<1.55&&other.pos.y<1.55&&Math.abs(h.pos.x-other.pos.x)<.4&&Math.max(h.vel.y,other.vel.y)>.5;
+  const spike=!serving&&h.pos.y>2.05&&h.vel.y<-1.8;
+  const single=Math.hypot(h.vel.x,h.vel.y)>1.8;
+  if(!(serving?h.vel.length()>1.2:high||low||spike||single))return;
+  const n=serving?1:b.last===1?b.touch+1:1;
   if(n>3){point(false);send({point:true});note='بیشتر از سه ضربه';return}
   const over=serving||spike||n===3, side=(b.p.x-me.x)*5+h.vel.x*.8;
   const kind=serving?'سرویس':spike?'آبشار!':high?'پنجه':low?'ساعد':'تک‌دست', err=kind==='تک‌دست'?1.2:.3;
@@ -101,13 +110,13 @@ function at(y){const d=b.v.y*b.v.y+2*G*(b.p.y-y);if(d<0)return null;const t=(b.v
 function update(dt){
   cool-=dt;
   if(b.mode==='dead'&&(wait-=dt)<0)serve(b.next);
-  if(b.mode==='serve'&&cool<0)for(const [i,h] of mine.entries())if(Math.abs(me.x+h.pos.x-b.p.x)<.55&&Math.abs(h.pos.y-b.p.y)<.55&&h.vel.length()>.9){strike(h,mine[1-i]);break}
+  if(b.mode==='serve'&&cool<0)for(const [i,h] of mine.entries())if(Math.abs(me.x+h.pos.x-b.p.x)<.55&&Math.abs(h.pos.y-b.p.y)<.55){strike(h,mine[1-i]);if(b.mode!=='serve')break}
   if(solo&&b.mode==='their'&&cool<-2){b.p.set(0,2.6,-6);note='';launch(V(rnd(-3,3),.2,rnd(3,7)),1.7,{touch:1,last:0,spike:false});return}
   if(b.mode!=='fly')return;
   const oz=b.p.z;b.v.y-=G*dt;b.p.addScaledVector(b.v,dt);
   if(oz*b.p.z<0&&Math.abs(b.p.x)<4.8){
     if(b.p.y<2.35){b.net=true;b.p.z=oz;b.v.set(0,0,0);note='خورد به تور'}
-    else if(b.spike&&b.p.z>0&&mine.every(h=>h.pos.y>2.25)&&Math.abs(b.p.x-me.x)<1.3){
+    else if(b.spike&&b.p.z>0&&mine.every(h=>h.pos.y>2.2&&(!detect||performance.now()-h.at<300))&&Math.abs(b.p.x-me.x)<1.3){
       launch(V(rnd(-2,2),.2,-2.5),.7,{touch:0,last:1,spike:false});note='دفاع عالی!';return}}
   const g=at(1.7);
   if(g&&g.z>0){const d=V(clamp(g.x,-4.5,4.5)-me.x,0,clamp(g.z+.3,.8,9)-me.z);me.add(d.clampLength(0,7*dt))}
@@ -132,11 +141,15 @@ const VER='0.10.14', LIB='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'
 const video=$('v');
 /* runs inside a Web Worker so drawing never waits for detection */
 async function detector(LIB,M){
-  const {HandLandmarker,FilesetResolver}=await import(LIB+'/vision_bundle.mjs');
+  const {PoseLandmarker,HandLandmarker,FilesetResolver}=await import(LIB+'/vision_bundle.mjs');
   const files=await FilesetResolver.forVisionTasks(LIB+'/wasm');
-  const f=delegate=>HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:M+'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.3,minHandPresenceConfidence:.3,minTrackingConfidence:.3});
-  const hands=await f('GPU').catch(()=>f('CPU'));
-  return (img,t)=>{const h=hands.detectForVideo(img,t);return {landmarks:h.landmarks,worldLandmarks:h.worldLandmarks}};
+  const build=(K,path,o)=>{const f=delegate=>K.createFromOptions(files,{baseOptions:{modelAssetPath:M+path,delegate},runningMode:'VIDEO',...o});return f('GPU').catch(()=>f('CPU'))};
+  const hands=await build(HandLandmarker,'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',{numHands:2});
+  const body=await build(PoseLandmarker,'pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',{numPoses:1,minPoseDetectionConfidence:.4,minPosePresenceConfidence:.4,minTrackingConfidence:.4});
+  let n=0;
+  return (img,t)=>{const lm=body.detectForVideo(img,t).landmarks[0]||null;let list=[];
+    if(n++%2===0){const r=hands.detectForVideo(img,t);list=r.landmarks.map((p,i)=>({p,w:r.worldLandmarks[i]}))}
+    return {lm,list}};
 }
 async function startDetector(){
   try{
@@ -151,15 +164,41 @@ async function startDetector(){
 }
 
 let detect=null, busy=false, vt=-1;
-function see(found){
-  const list=found.landmarks.map((p,i)=>({p,w:found.worldLandmarks[i]})).sort((a,c)=>a.p[9].x-c.p[9].x);
-  list.forEach((d,i)=>{
-    const h=mine[list.length>1?i:d.p[9].x<.5?0:1], m=d.w[9];if(!h)return;
-    d.w.forEach((p,j)=>h.goal[j].set(-(p.x-m.x),-(p.y-m.y),p.z-m.z));
-    const y=clamp(2.9-d.p[9].y*2.4,.8,3), x=clamp((.5-d.p[9].x)*1.9,-.8,.8), now=performance.now(), gap=(now-(h.at||0))/1000;
-    if(gap<.3)h.vel.set((x-h.tpos.x)/Math.max(gap,.03),(y-h.tpos.y)/Math.max(gap,.03),0);else h.vel.set(0,0,0);
-    h.tpos.set(x,y,0);h.at=now})}
-mine.concat(theirs).forEach(h=>{h.pos.set(h.side*.35,1.3,0);h.tpos.copy(h.pos);h.vel=V()});
+/* same tracking as the basketball game: wrists from the body model, One Euro smoothing, hand model for finger shape */
+const filters=new Map();
+function smooth(key,val,t,minCut=1.2,beta=8){
+  const f=filters.get(key);
+  if(!f||t-f.t>400){filters.set(key,{x:val,d:0,t});return val}
+  const dt=Math.max(.001,(t-f.t)/1000), al=c=>1/(1+1/(2*Math.PI*c*dt));
+  f.d+=al(1)*((val-f.x)/dt-f.d);f.x+=al(minCut+beta*Math.abs(f.d))*(val-f.x);f.t=t;return f.x}
+let torso=null;
+function see({lm,list}){
+  const t=performance.now(), vw=video.videoWidth||480, vh=video.videoHeight||640;
+  const mir=p=>({x:(1-p.x)*vw,y:p.y*vh,v:p.visibility??1});
+  if(lm){const a=mir(lm[11]),c=mir(lm[12]),sw=Math.hypot(a.x-c.x,a.y-c.y);
+    if(a.v>.4&&c.v>.4&&sw>vw*.08)torso={t,sw:smooth('sw',sw,t,.4,0),cx:smooth('cx',(a.x+c.x)/2,t,.6,.01),sy:smooth('sy',(a.y+c.y)/2,t,.6,.01)}}
+  const body=torso&&t-torso.t<800?torso:{sw:vw*.3,cx:vw/2,sy:vh*.65};
+  const at=p=>({x:(p.x-body.cx)/body.sw*.55,y:clamp(1.65+(body.sy-p.y)/body.sw*.6,.8,3.1)});
+  const det=list.map(d=>({d,w:mir(d.p[0])}));
+  mine.forEach((h,i)=>{
+    const wr=i?15:16, el=i?13:14;let w=null;
+    if(lm){const q=mir(lm[wr]);if(q.v>.3&&q.y<vh*1.05&&q.y>-vh*.15)w=q}
+    let best=null,bd=w?body.sw*.8:1e9;
+    for(const d of det){const r=w?Math.hypot(d.w.x-w.x,d.w.y-w.y):((d.w.x>body.cx)===(i===0)?0:1e10);if(r<bd){bd=r;best=d.d}}
+    if(!w&&best)w=mir(best.p[0]);
+    if(best){const m=best.w,len=Math.hypot(m[9].x-m[0].x,m[9].y-m[0].y,m[9].z-m[0].z)||1;
+      const f=m.map((p,j)=>V(smooth(i+'x'+j,-(p.x-m[0].x)/len,t,1.5,1.5),smooth(i+'y'+j,-(p.y-m[0].y)/len,t,1.5,1.5),smooth(i+'z'+j,(p.z-m[0].z)/len,t,1.2,1)));
+      h.goal.forEach((g,j)=>g.copy(f[j]).sub(f[9]).multiplyScalar(.09))}
+    if(!w)return;
+    const p=at({x:smooth(i+'wx',w.x,t,2,.05),y:smooth(i+'wy',w.y,t,2,.05)});
+    if(t-(h.at||0)>500)h.hist=[];
+    const old=h.hist.find(o=>t-o.t<=160&&t-o.t>=50), gap=old?(t-old.t)/1000:0;
+    h.vel.set(gap?(p.x-old.x)/gap:0,gap?(p.y-old.y)/gap:0,0);
+    h.hist.push({t,x:p.x,y:p.y});while(t-h.hist[0].t>400)h.hist.shift();
+    h.tpos.set(p.x,p.y,0);h.at=t;
+    if(lm){const e=mir(lm[el]);if(e.v>.3){const q=at(e);h.elbow=V(q.x,q.y,0)}else h.elbow=null}
+  })}
+mine.concat(theirs).forEach(h=>{h.pos.set(h.side*.35,1.3,0);h.tpos.copy(h.pos);h.vel=V();h.hist=[];h.up=mesh(cyl,skin,0,0,0,h.g)});
 async function camera(){
   if(meReady)return;
   try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
