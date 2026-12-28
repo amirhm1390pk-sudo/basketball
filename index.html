@@ -10,7 +10,7 @@ canvas#g{display:block;width:100%;height:100%;touch-action:none}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0d2236dd;text-align:center;padding:20px}
 button,select{font:inherit;font-size:18px;border:0;border-radius:10px;padding:12px 24px;min-width:230px}
 button{background:#ffd60a;color:#102030}
-video{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:110px;border-radius:8px;transform:scaleX(-1);display:none}
+video{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:120px;border:4px solid #3ddc68;border-radius:8px;transform:scaleX(-1);display:none}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -19,7 +19,7 @@ video{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));wid
 <video id="v" playsinline muted></video>
 <div id="menu">
   <h1 id="title">پینگ پنگ دستی</h1>
-  <p id="msg">کف دستت رو رو به دوربین بگیر؛ همون دسته‌ی توئه. ببرش جلوی توپ و تکون بده.</p>
+  <p id="msg">کف دستت رو رو به دوربین بگیر؛ همون دسته‌ی توئه. جلو و عقب ببر، کج کن و ضربه بزن. اول بازی دستت رو صاف و راحت نگه دار.</p>
   <select id="lv"><option value="0">حریف آسون</option><option value="1" selected>حریف معمولی</option><option value="2">حریف سخت</option></select>
   <button id="cam">شروع با دوربین</button>
   <button id="touch">بازی با لمس یا موس</button>
@@ -27,16 +27,17 @@ video{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));wid
 <script>
 const $=id=>document.getElementById(id), cv=$('g'), c=cv.getContext('2d'), video=$('v');
 let W,H,F,HZ;
-function size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;c.setTransform(d,0,0,d,0,0);F=Math.min(W*1.15,H*.95);HZ=H*.22}
+function size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;c.setTransform(d,0,0,d,0,0);F=Math.min(W*.85,H*.9);HZ=H*.23}
 addEventListener('resize',size);size();
-const CZ=-1.25,CY=.85,LEN=2.74,HW=.76;
+const CZ=-1.25,CY=1.35,LEN=2.74,HW=.76;
 const P=(x,y,z)=>{const s=F/(z-CZ);return[W/2+x*s,HZ+(CY-y)*s,s]};
 const poly=(pts,col)=>{c.beginPath();pts.forEach((p,i)=>{const q=P(...p);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])});c.closePath();c.fillStyle=col;c.fill()};
 const line=(a,b,col,w)=>{const p=P(...a),q=P(...b);c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);c.strokeStyle=col;c.lineWidth=w*(p[2]+q[2])/2;c.stroke()};
 const oval=(x,y,rx,ry,col)=>{c.beginPath();c.ellipse(x,y,rx,ry,0,0,7);c.fillStyle=col;c.fill()};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rnd=(a,b)=>a+Math.random()*(b-a);
 
-let me={x:0,y:.25,tx:0,ty:.25,vx:0,vy:0}, foe={x:0}, ball=null, score=[0,0], state='menu', wait=0, note='', ac;
+let lost=0, flash=0, trail=[], cal=null, me={x:0,y:.25,z:0,roll:0,pitch:0,tx:0,ty:.25,tz:0,tr:0,tp:0,vx:0,vy:0,vz:0}, foe={x:0}, ball=null, score=[0,0], state='menu', wait=0, note='', ac;
+function buzz(){flash=.18;navigator.vibrate?.(30)}
 function beep(f){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.08);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.09)}
 
 /* each shot: flight to a bounce on the table, then up to the receiver */
@@ -46,7 +47,7 @@ function shoot(from,to,dur,toMe,out){
 }
 function foeHit(from){
   const lv=+$('lv').value, x=rnd(-.55,.55)*(.7+lv*.2);
-  shoot(from,{bx:x*.8,bz:rnd(.45,.85),x,y:rnd(.18,.38),z:.05},[.95,.78,.62][lv],true);
+  shoot(from,{bx:x*.8,bz:rnd(.45,.85),x,y:rnd(.18,.38),z:-.3},[1.25,1,.8][lv],true);
   beep(520);
 }
 function point(mine){
@@ -58,28 +59,36 @@ function point(mine){
   }
 }
 function myHit(){
-  const sp=Math.hypot(me.vx,me.vy), p=ball.pos;
-  const tx=clamp((p[0]-me.x)*1.6+me.vx*.22,-.95,.95), out=Math.abs(tx)>HW;
-  shoot(p.slice(),{bx:tx,bz:rnd(1.85,2.45),x:tx*1.1,y:.25,z:LEN+.05},clamp(.9-sp*.13,.48,.9),false,out);
-  ball.power=sp; beep(700); note='';
+  const p=ball.pos, swing=Math.max(0,me.vz), sp=Math.hypot(me.vx,me.vy)*.5+swing, pit=Math.sign(me.pitch)*Math.max(0,Math.abs(me.pitch)-.15);
+  const tx=clamp((p[0]-me.x)*1.1+Math.sin(me.roll)*.9+me.vx*.12,-.95,.95);
+  const bz=clamp(1.95+swing*.18+pit*.6,1.15,3);
+  const net=bz<1.45, long=bz>LEN, out=Math.abs(tx)>HW||long||net;
+  shoot(p.slice(),{bx:tx,bz:net?LEN/2:bz,x:tx*1.1,y:.25,z:LEN+.05},clamp(1.05-sp*.18,.55,1.05),false,out);
+  ball.h=net?.02:clamp(.24+pit*.25-swing*.04,.1,.45); ball.why=net?'خورد به تور':long?'بلند زدی، اوت شد':'کج زدی، اوت شد';
+  ball.power=sp; beep(700); buzz(); note=sp>1.6?'ضربه‌ی محکم!':'';
 }
 function update(dt){
-  const k=Math.min(1,dt*18), ox=me.x, oy=me.y;
-  me.x+=(me.tx-me.x)*k; me.y+=(me.ty-me.y)*k;
-  me.vx+=((me.x-ox)/dt-me.vx)*.3; me.vy+=((me.y-oy)/dt-me.vy)*.3;
+  const ox=me.x, oy=me.y, oz=me.z;
+  const k=Math.min(1,dt*(14+Math.hypot(me.tx-me.x,me.ty-me.y)*60)), ks=Math.min(1,dt*12);
+  me.x+=(me.tx-me.x)*k; me.y+=(me.ty-me.y)*k; me.z+=(me.tz-me.z)*ks;
+  me.roll+=(me.tr-me.roll)*ks; me.pitch+=(me.tp-me.pitch)*ks;
+  me.vx+=((me.x-ox)/dt-me.vx)*.3; me.vy+=((me.y-oy)/dt-me.vy)*.3; me.vz+=((me.z-oz)/dt-me.vz)*.3;
+  flash-=dt;
   const lv=+$('lv').value, goal=ball&&!ball.toMe?ball.e[0]:0, step=[.7,1.05,1.5][lv]*dt;
-  foe.x+=clamp(goal-foe.x,-step,step);
   if(state!=='play')return;
-  if(!ball){ if((wait-=dt)<0){note='';foeHit([foe.x,.3,LEN])} return; }
-  const q=ball; q.t+=dt/(q.d*(q.leg?.45:.55));
+  if(model&&lost>.3){note='دستت دیده نمی‌شه، بازی متوقفه';return}
+  foe.x+=clamp(goal-foe.x,-step,step);
+  if(!ball){ trail=[]; if((wait-=dt)<0){note='';foeHit([foe.x,.3,LEN])} return; }
+  const q=ball, pz=q.pos[2]; q.t+=dt/(q.d*(q.leg?.5:.5));
   const u=Math.min(q.t,1), s=q.leg?q.b:q.a, e=q.leg?q.e:q.b;
   q.pos=s.map((v,i)=>v+(e[i]-v)*u);
-  q.pos[1]+=(q.leg?.1:.22)*4*u*(1-u);
-  if(q.toMe&&q.leg&&u>.65&&Math.hypot(q.pos[0]-me.x,q.pos[1]-me.y)<.23) return myHit();
+  q.pos[1]+=(q.leg?.12:(q.h??.22))*4*u*(1-u);
+  trail.push(q.pos.slice()); if(trail.length>7)trail.shift();
+  if(q.toMe&&q.leg&&pz-oz>-.2&&q.pos[2]-me.z<=.12&&Math.hypot(q.pos[0]-me.x,q.pos[1]-me.y)<[.3,.25,.2][lv]) return myHit();
   if(u<1)return;
-  if(!q.leg){ if(q.out)return point(false); q.leg=1;q.t=0;beep(380);return; }
+  if(!q.leg){ if(q.out){const why=q.why;point(false);note=why;return} q.leg=1;q.t=0;beep(380);return; }
   if(q.toMe)return point(false);
-  const miss=Math.abs(foe.x-q.pos[0])>.22 || Math.random()<[.2,.1,.04][lv]+Math.max(0,q.power-1)*.08;
+  const miss=Math.abs(foe.x-q.pos[0])>.22 || Math.random()<[.2,.1,.04][lv]+Math.max(0,q.power-.8)*.12;
   miss?point(true):foeHit(q.pos.slice());
 }
 
@@ -109,10 +118,14 @@ function net(){
   for(let x=-.85;x<=.86;x+=.085)line([x,0,z],[x,.15,z],'#fff5',.004);
   line([-.85,.15,z],[.85,.15,z],'#fff',.018);
 }
-function paddle(x,y,z,col){
-  const [sx,sy,s]=P(x,y,z), r=.115*s;
-  c.fillStyle='#b97a45';c.fillRect(sx-r*.2,sy+r*.7,r*.4,r*.95);
-  oval(sx,sy,r*1.07,r*1.12,'#e0b07a');oval(sx,sy,r,r*1.05,col);
+function paddle(x,y,z,col,roll=0,pitch=0){
+  const [sx,sy,s]=P(x,y,z), r=.13*s, sq=Math.max(.45,Math.cos(pitch));
+  c.save();c.translate(sx,sy);c.rotate(roll);c.scale(1,sq);
+  c.fillStyle='#b97a45';c.fillRect(-r*.2,r*.8,r*.4,r*1.05);
+  c.fillStyle='#222';c.fillRect(-r*.22,r*1.25,r*.44,r*.6);
+  oval(0,pitch>0?-4:4,r*1.07,r*1.12,'#6b4423');oval(0,0,r*1.07,r*1.12,'#e0b07a');oval(0,0,r,r*1.05,col);
+  oval(-r*.3,-r*.35,r*.35,r*.25,'#fff2');
+  c.restore();
 }
 function opponent(){
   const z=LEN+.45,x=foe.x*.8, [,,s]=P(x,0,z);
@@ -132,7 +145,9 @@ function draw(){
     if(Math.abs(x)<HW&&z>0&&z<LEN){const s=P(x,0,z);oval(s[0],s[1],.035*s[2],.014*s[2],'#0006')}
     const b=P(x,y,z);oval(b[0],b[1],.032*b[2],.032*b[2],'#ffd60a');oval(b[0]-.01*b[2],b[1]-.01*b[2],.01*b[2],.01*b[2],'#fff7a8')}
   if(far)net();
-  c.globalAlpha=.85;paddle(me.x,me.y,.05,'#d00000');c.globalAlpha=1;
+  trail.forEach((p,i)=>{if(!q)return;const t=P(...p);oval(t[0],t[1],.004*i*t[2],.004*i*t[2],'#ffd60a44')});
+  const sh=P(me.x,0,me.z);if(me.z>0&&Math.abs(me.x)<HW)oval(sh[0],sh[1],.11*sh[2],.035*sh[2],'#0004');
+  c.globalAlpha=.9;paddle(me.x,me.y,me.z,flash>0?'#ff5a36':'#d00000',me.roll,me.pitch);c.globalAlpha=1;
   c.textAlign='center';c.fillStyle='#fff';c.direction='rtl';
   c.font='bold 24px Tahoma';c.fillText('تو '+score[0]+'  |  حریف '+score[1],W/2,H*.09+14);
   c.font='18px Tahoma';c.fillText(note,W/2,H*.09+44);
@@ -142,26 +157,40 @@ function frame(now){
   const dt=clamp((now-last)/1000,.001,.05);last=now;
   if(model&&video.readyState>1&&video.currentTime!==vt){
     vt=video.currentTime;
-    const h=model.detectForVideo(video,now).landmarks[0];
-    if(h){let x=0,y=0;for(const i of [0,5,9,13,17]){x+=h[i].x/5;y+=h[i].y/5}
-      me.tx=clamp((.5-x)*2.6,-.95,.95);me.ty=clamp((.75-y)*1.1,.02,.7)}
-    else if(state==='play')note='دستت رو جلوی دوربین بگیر';
-    if(h&&note.startsWith('دستت'))note='';
+    const res=model.detectForVideo(video,now), h=res.landmarks[0];
+    if(h){
+      const a=video.videoWidth/video.videoHeight, d=(i,j)=>Math.hypot((h[i].x-h[j].x)*a,h[i].y-h[j].y);
+      const size=Math.max(d(0,9),d(5,17)*1.25);
+      const roll=Math.atan2(-(h[9].x-h[0].x)*a, h[0].y-h[9].y);
+      const w=res.worldLandmarks[0], pitch=Math.atan2(w[0].z-w[9].z, Math.hypot(w[9].x-w[0].x,w[9].y-w[0].y));
+      cal=cal||{n:0,size,roll,pitch};
+      if(cal.n<15){cal.n++;for(const [key,v] of [['size',size],['roll',roll],['pitch',pitch]])cal[key]+=(v-cal[key])/cal.n}
+      let x=0,y=0;for(const i of [0,5,9,13,17]){x+=h[i].x/5;y+=h[i].y/5}
+      me.tx=clamp((.5-x)*2.4,-.9,.9);me.ty=clamp((.8-y)*1.1,.02,.7);
+      me.tz=clamp((size/cal.size-1)*1.1,-.25,.65);
+      me.tr=clamp(roll-cal.roll*.5,-1.3,1.3);me.tp=clamp(pitch-cal.pitch,-1,1);
+      if(lost>.3){note='';wait=Math.max(wait,.8)}
+      lost=0;
+    }
+  }
+  if(model){
+    lost+=dt; video.style.borderColor=lost<.12?'#3ddc68':'#ff3b30';
+    if(lost>.05&&lost<.3){me.tx=clamp(me.tx+me.vx*dt*.5,-.9,.9);me.ty=clamp(me.ty+me.vy*dt*.5,.02,.7)}
   }
   update(dt);draw();requestAnimationFrame(frame);
 }
-function start(){ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();score=[0,0];ball=null;wait=1.5;note='آماده باش';state='play';$('menu').hidden=true}
+function start(){ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();score=[0,0];ball=null;cal=null;lost=0;me.tz=me.tr=me.tp=0;wait=1.5;note='آماده باش';state='play';$('menu').hidden=true}
 $('touch').onclick=start;
 cv.onpointermove=cv.onpointerdown=e=>{if(model)return;const s=F/(.05-CZ);me.tx=clamp((e.clientX-W/2)/s,-.95,.95);me.ty=clamp(CY-(e.clientY-HZ)/s,.02,.7)};
 $('cam').onclick=async()=>{
   const btn=$('cam');if(model)return start();
   btn.disabled=true;btn.textContent='در حال آماده‌سازی…';let stream;
   try{
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480},audio:false});
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:60}},audio:false});
     video.srcObject=stream;await video.play();
     const {HandLandmarker,FilesetResolver}=await import(LIB+'/vision_bundle.mjs');
     const files=await FilesetResolver.forVisionTasks(LIB+'/wasm');
-    const make=delegate=>HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:HMODEL,delegate},runningMode:'VIDEO',numHands:1});
+    const make=delegate=>HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:HMODEL,delegate},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.3,minHandPresenceConfidence:.3,minTrackingConfidence:.3});
     model=await make('GPU').catch(()=>make('CPU'));
     video.style.display='block';start();
   }catch(e){stream?.getTracks().forEach(t=>t.stop());$('msg').textContent='دوربین یا مدل بالا نیومد. لینک https رو توی Chrome یا Safari باز کن، اجازه‌ی دوربین بده و اینترنت رو چک کن.'}
